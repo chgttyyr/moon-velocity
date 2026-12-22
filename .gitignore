@@ -1,0 +1,23 @@
+# MoonBit build artifacts and caches
+/_build/
+/.mooncakes/
+/target/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local notes, drafts, scratchpads (never commit to git)
+/notes/
+/scratch/
+/.scratch/
+/.notes/
+/docs/internal/
+TODO.md
+NOTES.md
+PLAN.md
+*.local.md

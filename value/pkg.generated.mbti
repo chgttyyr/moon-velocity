@@ -1,0 +1,77 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chgttyyr/velocity/value"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn range_get(Int64, Int64, Int64) -> Int64?
+
+pub fn range_len(Int64, Int64) -> Int64
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror VtlError {
+  LexError(Pos, String)
+  ParseError(Pos, String)
+  StrictReferenceError(String)
+  TemplateNotFound(String)
+  MacroArityError(String, Int32, Int32)
+  MaxDepthExceeded(String, Int32)
+  DivisionByZero
+  TypeError(String)
+  EvalError(String)
+}
+
+// Types and methods
+pub struct Context {
+  // private fields
+}
+pub fn Context::contains(Self, String) -> Bool
+pub fn Context::from_map(Map[String, Value]) -> Self
+pub fn Context::get(Self, String) -> Value?
+pub fn Context::new() -> Self
+pub fn Context::pop_scope(Self) -> Unit
+pub fn Context::push_scope(Self) -> Unit
+pub fn Context::remove(Self, String) -> Unit
+pub fn Context::set(Self, String, Value) -> Unit
+pub fn Context::set_local(Self, String, Value) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub struct Pos {
+  line : Int32
+  col : Int32
+}
+pub fn Pos::new(Int32, Int32) -> Self
+
+pub(all) enum Value {
+  Null
+  Bool(Bool)
+  Int(Int64)
+  Float(Double)
+  Str(String)
+  Range(Int64, Int64)
+  List(Array[Value])
+  Map(Map[String, Value])
+  Object(&VtlObject)
+}
+pub fn Value::call_method(Self, String, Array[Self]) -> Self? raise VtlError
+pub fn Value::get_index(Self, Self) -> Self?
+pub fn Value::get_property(Self, String) -> Self?
+pub fn Value::is_truthy(Self) -> Bool
+pub fn Value::to_double_opt(Self) -> Double?
+pub fn Value::to_int64_opt(Self) -> Int64?
+pub fn Value::to_vtl_string(Self) -> String
+pub fn Value::vtl_cmp(Self, Self) -> Int32?
+pub fn Value::vtl_eq(Self, Self) -> Bool
+
+// Type aliases
+
+// Traits
+pub(open) trait VtlObject {
+  fn get_property(Self, String) -> Value?
+  fn call_method(Self, String, Array[Value]) -> Value? raise VtlError
+  fn to_vtl_string(Self) -> String
+  fn as_iterable(Self) -> Array[Value]? = _
+}
