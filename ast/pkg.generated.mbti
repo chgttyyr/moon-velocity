@@ -1,0 +1,109 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chgttyyr/velocity/ast"
+
+import {
+  "chgttyyr/velocity/value",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BinaryOp {
+  Add
+  Sub
+  Mul
+  Div
+  Mod
+  Eq
+  Ne
+  Lt
+  Le
+  Gt
+  Ge
+  And
+  Or
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expr {
+  NullLit
+  BoolLit(Bool)
+  IntLit(Int64)
+  FloatLit(Double)
+  StrLit(String, Bool)
+  RangeLit(Expr, Expr)
+  ListLit(Array[Expr])
+  MapLit(Array[(Expr, Expr)])
+  Ref(RefExpr)
+  Unary(UnaryOp, Expr)
+  Binary(BinaryOp, Expr, Expr)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct LValue {
+  root : String
+  segments : Array[RefSegment]
+  pos : @value.Pos
+}
+
+#derive(Eq, @debug.Debug)
+pub struct MacroParam {
+  name : String
+  default_val : Expr?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Node {
+  Text(String)
+  LiteralBlock(String)
+  Comment
+  RefNode(RefExpr, Int32)
+  SetDirective(LValue, Expr)
+  IfDirective(Array[(Expr, Array[Node])], Array[Node]?)
+  ForeachDirective(String, Expr, Array[Node], Array[Node]?)
+  BreakDirective
+  StopDirective
+  IncludeDirective(Array[Expr])
+  ParseDirective(Expr)
+  MacroDefDirective(String, Array[MacroParam], Array[Node])
+  MacroCallDirective(String, Array[Expr], Array[Node]?, Int32)
+  DefineDirective(String, Array[Node])
+  EvaluateDirective(Expr)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct RefExpr {
+  silent : Bool
+  formal : Bool
+  raw : String
+  root : String
+  segments : Array[RefSegment]
+  pos : @value.Pos
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RefSegment {
+  Prop(String)
+  Method(String, Array[Expr])
+  Index(Expr)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Template {
+  nodes : Array[Node]
+}
+pub fn Template::new(Array[Node]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum UnaryOp {
+  Neg
+  Not
+}
+
+// Type aliases
+
+// Traits
