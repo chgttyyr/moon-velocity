@@ -225,16 +225,21 @@ fn Parser::maybe_gobble_line(
   nodes : Array[@ast.Node],
   leading_indent : Int32?,
 ) -> Unit {
-  if self.gobbling == SpaceGobbling::None {
-    return
-  }
-  match leading_indent {
-    Some(indent) =>
+  match self.gobbling {
+    SpaceGobbling::None => ()
+    SpaceGobbling::Bc =>
       if self.rest_of_line_is_blank() {
-        strip_trailing_chars(nodes, indent)
         self.consume_rest_of_line()
       }
-    None => ()
+    SpaceGobbling::Lines | SpaceGobbling::Structured =>
+      match leading_indent {
+        Some(indent) =>
+          if self.rest_of_line_is_blank() {
+            strip_trailing_chars(nodes, indent)
+            self.consume_rest_of_line()
+          }
+        None => ()
+      }
   }
 }
 
@@ -614,7 +619,11 @@ fn Parser::parse_directive_into(
           else_body = Some(eb)
           break
         } else if next_name == "end" {
-          self.maybe_gobble_line(prev_body, branch_leading)
+          if branch_leading is Some(_) {
+            self.maybe_gobble_line(prev_body, branch_leading)
+          } else {
+            self.maybe_gobble_line(nodes, leading)
+          }
           break
         } else {
           raise @value.ParseError(
@@ -660,7 +669,11 @@ fn Parser::parse_directive_into(
         self.maybe_gobble_line(eb, end_leading)
         else_body = Some(eb)
       } else if next_name == "end" {
-        self.maybe_gobble_line(body, body_leading)
+        if body_leading is Some(_) {
+          self.maybe_gobble_line(body, body_leading)
+        } else {
+          self.maybe_gobble_line(nodes, leading)
+        }
       } else {
         raise @value.ParseError(
           self.pos(),
@@ -679,7 +692,6 @@ fn Parser::parse_directive_into(
     }
     "include" => {
       let args = self.parse_paren_expr_list("#include")
-      self.maybe_gobble_line(nodes, leading)
       nodes.push(@ast.IncludeDirective(args))
     }
     "parse" => {
@@ -689,7 +701,6 @@ fn Parser::parse_directive_into(
       let target = self.parse_expr()
       self.skip_expr_ws()
       self.expect_char(')', "unclosed #parse(...)")
-      self.maybe_gobble_line(nodes, leading)
       nodes.push(@ast.ParseDirective(target))
     }
     "evaluate" => {
@@ -699,7 +710,6 @@ fn Parser::parse_directive_into(
       let expr = self.parse_expr()
       self.skip_expr_ws()
       self.expect_char(')', "unclosed #evaluate(...)")
-      self.maybe_gobble_line(nodes, leading)
       nodes.push(@ast.EvaluateDirective(expr))
     }
     "macro" | "velocimacro" => {

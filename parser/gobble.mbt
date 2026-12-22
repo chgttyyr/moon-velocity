@@ -10,6 +10,7 @@
 #derive(Eq, Debug)
 pub(all) enum SpaceGobbling {
   Lines
+  Bc
   None
   Structured
 }

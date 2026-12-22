@@ -18,6 +18,7 @@ pub fn parse_expr_str(String) -> @ast.Expr raise @value.VtlError
 #derive(Eq, @debug.Debug)
 pub(all) enum SpaceGobbling {
   Lines
+  Bc
   None
   Structured
 }

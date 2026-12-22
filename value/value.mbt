@@ -7,10 +7,16 @@ pub(open) trait VtlObject {
   fn call_method(Self, String, Array[Value]) -> Value? raise VtlError
   fn to_vtl_string(Self) -> String
   fn as_iterable(Self) -> Array[Value]? = _
+  fn as_number(Self) -> Value? = _
 }
 
 ///|
 impl VtlObject with fn as_iterable(_self) {
+  None
+}
+
+///|
+impl VtlObject with fn as_number(_self) {
   None
 }
 
@@ -237,7 +243,23 @@ pub fn Value::vtl_eq(self : Value, other : Value) -> Bool {
 ///|
 /// Ordering comparison returning `-1`, `0`, or `1` (or `None` if incomparable).
 pub fn Value::vtl_cmp(self : Value, other : Value) -> Int32? {
-  match (self, other) {
+  let lhs = match self {
+    Object(o) =>
+      match o.as_number() {
+        Some(n) => n
+        None => self
+      }
+    _ => self
+  }
+  let rhs = match other {
+    Object(o) =>
+      match o.as_number() {
+        Some(n) => n
+        None => other
+      }
+    _ => other
+  }
+  match (lhs, rhs) {
     (Int(a), Int(b)) => Some(if a < b { -1 } else if a > b { 1 } else { 0 })
     (Float(a), Float(b)) => Some(if a < b { -1 } else if a > b { 1 } else { 0 })
     (Int(a), Float(b)) => {

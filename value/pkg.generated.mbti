@@ -74,4 +74,5 @@ pub(open) trait VtlObject {
   fn call_method(Self, String, Array[Value]) -> Value? raise VtlError
   fn to_vtl_string(Self) -> String
   fn as_iterable(Self) -> Array[Value]? = _
+  fn as_number(Self) -> Value? = _
 }
