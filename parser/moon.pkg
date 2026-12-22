@@ -1,4 +1,5 @@
 import {
   "chgttyyr/velocity/value",
   "chgttyyr/velocity/ast",
+  "moonbitlang/core/string",
 }

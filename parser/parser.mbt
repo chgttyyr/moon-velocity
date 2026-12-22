@@ -1276,10 +1276,6 @@ fn Parser::parse_number_lit(self : Parser) -> @ast.Expr {
     }
   }
   // Optional scientific notation exponent: [eE][+-]?[0-9]+
-  let mut has_exp = false
-  let mut exp_neg = false
-  let mut exp_val : Int32 = 0
-  let mantissa_end = self.idx
   if self.peek() == Some('e') || self.peek() == Some('E') {
     let mut look = 1
     if self.peek_at(look) == Some('+') || self.peek_at(look) == Some('-') {
@@ -1291,52 +1287,21 @@ fn Parser::parse_number_lit(self : Parser) -> @ast.Expr {
     }
     if has_exp_digit {
       is_float = true
-      has_exp = true
       ignore(self.advance()) // 'e' or 'E'
-      if self.peek() == Some('-') {
-        exp_neg = true
-        ignore(self.advance())
-      } else if self.peek() == Some('+') {
+      if self.peek() == Some('-') || self.peek() == Some('+') {
         ignore(self.advance())
       }
       while !self.eof() {
         match self.peek() {
-          Some(ch) if is_digit(ch) => {
-            ignore(self.advance())
-            exp_val = exp_val * 10 + (ch.to_int() - '0'.to_int())
-          }
+          Some(ch) if is_digit(ch) => ignore(self.advance())
           _ => break
         }
       }
     }
   }
   if is_float {
-    let mut int_part : Double = 0.0
-    let mut frac_part : Double = 0.0
-    let mut frac_scale : Double = 1.0
-    let mut in_frac = false
-    for i = start; i < mantissa_end; i = i + 1 {
-      let ch = self.chars[i]
-      if ch == '.' {
-        in_frac = true
-      } else {
-        let d = (ch.to_int() - '0'.to_int()).to_double()
-        if in_frac {
-          frac_scale = frac_scale * 10.0
-          frac_part = frac_part + d / frac_scale
-        } else {
-          int_part = int_part * 10.0 + d
-        }
-      }
-    }
-    let mut val = int_part + frac_part
-    if has_exp && exp_val > 0 {
-      let mut pow10 : Double = 1.0
-      for _k = 0; _k < exp_val; _k = _k + 1 {
-        pow10 = pow10 * 10.0
-      }
-      val = if exp_neg { val / pow10 } else { val * pow10 }
-    }
+    let raw = self.slice_str(start, self.idx)
+    let val = @string.parse_double(raw) catch { _ => 0.0 }
     @ast.FloatLit(val)
   } else {
     let mut acc : Int64 = 0L

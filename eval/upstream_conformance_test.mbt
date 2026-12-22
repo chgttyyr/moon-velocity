@@ -1,6 +1,6 @@
 ///|
-/// Byte-for-byte conformance tests against upstream Apache Velocity Engine
-/// `.vm` / `.cmp` regression fixtures (Apache-2.0, `testdata/upstream/`).
+/// Byte-for-byte conformance tests against 10 unmodified upstream Apache
+/// Velocity Engine `.vm` / `.cmp` regression fixtures (`testdata/upstream/`).
 struct TestProvider {}
 
 ///|
@@ -165,5 +165,69 @@ test "upstream conformance: foreach-variable.vm == foreach-variable.cmp" {
   )
   assert_eq(
     actual, "\n\nForeach with a variable.\n\n    This is ArrayList element 1.\n    1\n    This is ArrayList element 2.\n    2\n    This is ArrayList element 3.\n    3\n    This is ArrayList element 4.\n    4\n\n    -- inner foreach --\n            This is ArrayList element 1.\n        1\n            This is ArrayList element 2.\n        2\n            This is ArrayList element 3.\n        3\n            This is ArrayList element 4.\n        4\n        -- inner foreach --\n\n    -- outer foreach --\n    This is ArrayList element 1.\n    1\n    -- outer foreach --\n    -- inner foreach --\n            This is ArrayList element 1.\n        1\n            This is ArrayList element 2.\n        2\n            This is ArrayList element 3.\n        3\n            This is ArrayList element 4.\n        4\n        -- inner foreach --\n\n    -- outer foreach --\n    This is ArrayList element 2.\n    2\n    -- outer foreach --\n    -- inner foreach --\n            This is ArrayList element 1.\n        1\n            This is ArrayList element 2.\n        2\n            This is ArrayList element 3.\n        3\n            This is ArrayList element 4.\n        4\n        -- inner foreach --\n\n    -- outer foreach --\n    This is ArrayList element 3.\n    3\n    -- outer foreach --\n    -- inner foreach --\n            This is ArrayList element 1.\n        1\n            This is ArrayList element 2.\n        2\n            This is ArrayList element 3.\n        3\n            This is ArrayList element 4.\n        4\n        -- inner foreach --\n\n    -- outer foreach --\n    This is ArrayList element 4.\n    4\n    -- outer foreach --\n\nArrayList element 1 ArrayList element 1\nArrayList element 2 ArrayList element 2\nArrayList element 3 ArrayList element 3\nArrayList element 4 ArrayList element 4\n\nArrayList element 1 ArrayList element 1\nArrayList element 2 ArrayList element 2\nArrayList element 3 ArrayList element 3\nArrayList element 4 ArrayList element 4\n\nArrayList element 1 ArrayList element 1\nArrayList element 2 ArrayList element 2\nArrayList element 3 ArrayList element 3\nArrayList element 4 ArrayList element 4\n\n",
+  )
+}
+
+///|
+test "upstream conformance: arithmetic.vm == arithmetic.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#**\n\n@test arithmetic.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#set($foo = 5)\n#set($foo = $foo + 1)\n$foo\n\n#set($foo = $foo - 1)\n$foo\n\n#set($foo = $foo * 2)\n$foo\n\n#set($foo = $foo / 2)\n$foo\n\nCheck the decimal literals\n#set($bar = 4.5e3)\n$bar\n\n#set($bar = 4.5e+3)\n$bar\n\n#set($bar = 4.5e-3)\n$bar\n\n#set($bar = 4.5e055)\n$bar\n\n#set($bar = 4.5)\n$bar\n\n#set($bar = $bar + 1)\n$bar\n\n#set($tbar = $bar * 2)\n$tbar\n\nCheck that the system can handle integers greater than Integer.MAX_INT\n#set($baba = 100000000000)\n$baba\n\n#set($baba = $baba + 1)\n$baba\n\n#set ($foo = $foo / 2)\n$foo\n\n## now lets try some string concatenation\n\n#set($stringy = \"This is a very long string\"\n + \" that we are breaking up into multiple\"\n + \" lines for testing.\"\n)\n$stringy\n\n#set($stringy = \"This is a string. The number 2 = \" + 2)\n$stringy\n\n#set($three = 3)\n#set($stringy = \"This is a string.\"\n+ \" The value = \" \n+ $three\n)\n$stringy\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n6\n\n5\n\n10\n\n5\n\nCheck the decimal literals\n4500.0\n\n4500.0\n\n0.0045\n\n4.5E55\n\n4.5\n\n5.5\n\n11.0\n\nCheck that the system can handle integers greater than Integer.MAX_INT\n100000000000\n\n100000000001\n\n2\n\n\nThis is a very long string that we are breaking up into multiple lines for testing.\n\nThis is a string. The number 2 = 2\n\nThis is a string. The value = 3\n",
+  )
+}
+
+///|
+test "upstream conformance: map.vm == map.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  ctx.set(
+    "hashtable",
+    @value.Map(Map([("Bar", @value.Str("this is from a hashtable!"))])),
+  )
+  ctx.set("hashmap", @value.Map(Map([])))
+  let actual = eng.render(
+    "#*\n\n@test map.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n## This is a valid Map and Bar is a valid\n## element.\n\n$hashtable.Bar\n\n## test the new Map support\n\n#set( $hashtable.Foo = \"foovalue\")\n$hashtable.get(\"Foo\")\n$hashtable.Foo\n\n#set( $hashmap.Foo = \"foovalue\")\n$hashmap.Foo\n$hashmap.get(\"Foo\")\n\n\n##\n##  test the support for the Map creation syntax\n##\n#set($key = 'key')\n#set($value = 'value')\n\n#set($mymap = { \"a\" : \"aval\", \"bar\" : \"booboo\", 'b' : 'bval', 1 : 2, $key :  $value, 'hash' : $hashmap } )\n$mymap.put(\"bar\", { \"aa\" : \"aaa\" })\n$mymap.a\n$mymap.get(\"a\")\n$mymap.b\n$mymap.get('b')\n$mymap.get(1)\n$mymap.get($key)\n$mymap.hash.Foo\n$mymap.map.foo\n$mymap.bar\n\n##\n##  test for empty map\n##\n\n#set($emptymap = {})\n$emptymap.size()\n\n#set($emptymap = { })\n$emptymap.size()\n\n##\n##  test for values given with reference\n##\n\n#set($object = \"aa\")\n#set($mapz = {\"a\" : $object, \"b\" : \"bb\" })\n#set($mapx = {\"a\" : \"bb\", \"b\" : $object })\n#set($mapy = {\"key\": $object})\n$mapz.a\n$mapz.b\n$mapx.a\n$mapx.b\n$mapy.key\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\nthis is from a hashtable!\n\n\nfoovalue\nfoovalue\n\nfoovalue\nfoovalue\n\n\n\nbooboo\naval\naval\nbval\nbval\n2\nvalue\nfoovalue\n$mymap.map.foo\n{aa=aaa}\n\n\n0\n\n0\n\n\naa\nbb\nbb\naa\naa\n",
+  )
+}
+
+///|
+test "upstream conformance: block.vm == block.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#*\n\n@test block.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\nFirst test : spacing between stuff.  Note that spacing preceeding the directives counts!\nOne blank line follows\n\n#set($foo = false)\n#if ($foo)\n    this is true\n#elseif ($bar)\n    this is false\n#elseif (true)\n    this should be followed by two blank lines\n#end\n\n\n#if (true)\n    this is the if statement. (followed by two blank lines)\n\n    #if (true)\n    \n        this is great (followed by a blank line, 4 spaces on a line,and 2 more, yes there should be one after the 4 spaces)\n\n    #elseif (false)\n        this is also great.\n    #end\n\n#elseif (true)\n    this is the first elseif.\n#elseif (false)\n    this is the second elseif.\n#else\n    this is the else statement\n#end\n\n-- Second Test : no spacing between anything (1 blank line follows)\n\n#set($foo = false)\n#if ($foo)\n    this is true\n#elseif ($bar)\n    this is false\n#elseif (true)\n    this\n#end\n#if (true)\n    this is the if statement.\n    #if (true)\n        this is great (line w/ 4 spaces follows (from in front of the \\#end) + another blank line)\n    #elseif (false)\n        this is also great.\n    #end\n#elseif (true)\n    this is the first elseif.\n#elseif (false)\n    this is the second elseif.\n#else\n    this is the else statement\n#end\n\n------------\n#if(false)\nFalse\n#else\nTrue\n#end\n-----------\n\n-- Third Test : tight tight tight.\n-- one blank line follows\n\nblargh #if(true)This follows blargh#end\n\nblargh#if(true)This immedately follows blargh with a following newline\n#end\n\n-- Fourth Test : different kind of tight. blank line follows\n\nblargh\n#if(true)\nblargh2\n#end\nblargh3\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\nFirst test : spacing between stuff.  Note that spacing preceeding the directives counts!\nOne blank line follows\n\n    this should be followed by two blank lines\n\n\n    this is the if statement. (followed by two blank lines)\n\n        \n        this is great (followed by a blank line, 4 spaces on a line,and 2 more, yes there should be one after the 4 spaces)\n\n    \n\n-- Second Test : no spacing between anything (1 blank line follows)\n\n    this\n    this is the if statement.\n            this is great (line w/ 4 spaces follows (from in front of the #end) + another blank line)\n    \n------------\nTrue\n-----------\n\n-- Third Test : tight tight tight.\n-- one blank line follows\n\nblargh This follows blargh\nblarghThis immedately follows blargh with a following newline\n\n-- Fourth Test : different kind of tight. blank line follows\n\nblargh\nblargh2\nblargh3\n",
+  )
+}
+
+///|
+test "upstream conformance: foreach-array.vm == foreach-array.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  ctx.set(
+    "stringarray",
+    @value.List([@value.Str("first element"), @value.Str("second element")]),
+  )
+  let actual = eng.render(
+    "#*\n\n@test foreach-array.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n--Foreach with an array. 2 blank lines follow\n\n##foreach ($element in $provider.Array)\n\n<table>\n#foreach ($element in $stringarray)\n    <tr>\n        <td>This is $element and it is the $foreach.count item</td>\n    </tr>        \n#end\n</table>\n\n--Foreach with a null array.  1 blank line follows\n\n<table>\n#foreach ($element in $woogiefoogie)\n    <tr>\n        <td>This is $element and it is the $foreach.count item</td>\n    </tr>        \n#end\n</table>\n\n-- And when we declare the array in-template :\n\n#set($colors=[\"red\",\"blue\",\"green\"])\nChoose among :\n#foreach( $color in $colors )\n\t$color\n#end\n\n#set($bar= 'bar')\n#set($foo = [ 'a' ])\n#set($foo2 = [ $bar ])\n#set($foo2 = [$bar ])\n#set($foo2 = [ $bar])\n#set($foo2 = [ $bar] )\n#foreach( $i in $foo )\n \\$foo : $i\n#end\n\n#foreach($i in $foo2)\n \\$foo2 : $i\n#end\n\n-- Empty array\n#foreach( $i in [] )\n  really?!\n#else\n  empty\n#end\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n--Foreach with an array. 2 blank lines follow\n\n\n<table>\n    <tr>\n        <td>This is first element and it is the 1 item</td>\n    </tr>        \n    <tr>\n        <td>This is second element and it is the 2 item</td>\n    </tr>        \n</table>\n\n--Foreach with a null array.  1 blank line follows\n\n<table>\n</table>\n\n-- And when we declare the array in-template :\n\nChoose among :\n\tred\n\tblue\n\tgreen\n\n $foo : a\n\n $foo2 : bar\n\n-- Empty array\n  empty\n\n",
   )
 }
