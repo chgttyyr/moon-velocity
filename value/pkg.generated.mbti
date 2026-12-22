@@ -23,6 +23,7 @@ pub(all) suberror VtlError {
   TypeError(String)
   EvalError(String)
 }
+pub impl Show for VtlError
 
 // Types and methods
 pub struct Context {
