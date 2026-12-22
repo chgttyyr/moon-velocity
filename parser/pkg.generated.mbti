@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chgttyyr/velocity/parser"
+
+import {
+  "chgttyyr/velocity/ast",
+  "chgttyyr/velocity/value",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse(String, gobbling? : SpaceGobbling) -> @ast.Template raise @value.VtlError
+
+pub fn parse_expr_str(String) -> @ast.Expr raise @value.VtlError
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum SpaceGobbling {
+  Lines
+  None
+  Structured
+}
+
+// Type aliases
+
+// Traits

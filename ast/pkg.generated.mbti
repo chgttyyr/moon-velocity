@@ -44,14 +44,14 @@ pub(all) enum Expr {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct LValue {
+pub(all) struct LValue {
   root : String
   segments : Array[RefSegment]
   pos : @value.Pos
 }
 
 #derive(Eq, @debug.Debug)
-pub struct MacroParam {
+pub(all) struct MacroParam {
   name : String
   default_val : Expr?
 }
@@ -76,7 +76,7 @@ pub(all) enum Node {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct RefExpr {
+pub(all) struct RefExpr {
   silent : Bool
   formal : Bool
   raw : String

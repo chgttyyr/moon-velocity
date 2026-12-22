@@ -39,7 +39,7 @@ pub(all) enum RefSegment {
 /// `raw` preserves the exact original VTL text so undefined non-silent references
 /// render verbatim in default (non-strict) mode.
 #derive(Eq, Debug)
-pub struct RefExpr {
+pub(all) struct RefExpr {
   silent : Bool
   formal : Bool
   raw : String
@@ -51,7 +51,7 @@ pub struct RefExpr {
 ///|
 /// Assignment target for `#set($lhs = expr)`.
 #derive(Eq, Debug)
-pub struct LValue {
+pub(all) struct LValue {
   root : String
   segments : Array[RefSegment]
   pos : @value.Pos
@@ -77,7 +77,7 @@ pub(all) enum Expr {
 ///|
 /// Parameter definition in `#macro(name $p1 $p2 = default)`.
 #derive(Eq, Debug)
-pub struct MacroParam {
+pub(all) struct MacroParam {
   name : String
   default_val : Expr?
 }
