@@ -37,11 +37,12 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 - `eval/` (`chgttyyr/velocity/eval`): VTL `Engine`, `EngineConfig`, `$foreach` metadata, lazy `#define` / `$bodyContent` blocks, and strict mode.
 - `velocity.mbt` (`chgttyyr/velocity`): Root facade re-exporting `Engine`, `Context`, `Value`, `VtlObject`, `render`, and `render_strict`.
 - `examples/`: Runnable `.vm` examples (`examples/basic` with custom `VtlObject` and block macros; `examples/report` with `#include`/`#parse`/`#define`/`#evaluate` in strict mode).
-- `testdata/upstream/`: Unmodified `.vm` / `compare/*.cmp` regression fixtures from `apache/velocity-engine` verified byte-for-byte in `eval/upstream_conformance_test.mbt`.
+- `cmd/vtl_cli/`: Runnable CLI tool (`--template`, `--var k=v`, `--strict`, `--gobble lines|bc|none`).
+- `testdata/upstream/`: 10 unmodified `.vm` / `compare/*.cmp` regression fixtures from `apache/velocity-engine` verified byte-for-byte in `eval/upstream_conformance_test.mbt`.
 
 ## Upstream Conformance Alignment
 
-`eval/upstream_conformance_test.mbt` performs exact byte-for-byte comparison against unmodified upstream `.vm` / `.cmp` fixtures from `apache/velocity-engine` (`range.vm`, `comment.vm`, `escape2.vm`, `interpolation.vm`, `logical.vm`, `foreach-variable.vm`):
+`eval/upstream_conformance_test.mbt` performs exact byte-for-byte comparison against 10 unmodified upstream `.vm` / `.cmp` fixtures from `apache/velocity-engine` (`range.vm`, `comment.vm`, `escape2.vm`, `interpolation.vm`, `logical.vm`, `foreach-variable.vm`, `arithmetic.vm`, `map.vm`, `block.vm`, `foreach-array.vm`):
 - Fixtures requiring Java helper objects (`$provider.concat` in `interpolation.vm`, `$templatenumber1` in `logical.vm`) are faithfully reproduced using MoonBit's `VtlObject` trait (`TestProvider`, `TemplateNum`).
 - Upstream fixtures that specifically exercise Java reflection / JVM classes (e.g., `classloader`, `method_reflection`, Java `Calendar`/`Math` static reflection) are out of scope per the non-reflection boundary above.
 
@@ -57,9 +58,10 @@ moon check
 # 2. Run all unit, negative, and upstream byte-for-byte conformance tests
 moon test --target native
 
-# 3. Run the VTL examples
+# 3. Run the VTL examples and CLI
 moon run --target native examples/basic
 moon run --target native examples/report
+moon run --target native cmd/vtl_cli -- --template 'Hello $name! #foreach($i in [1..3])$i #end' --var name=MoonBit
 ```
 
 ## License & Attribution

@@ -1,0 +1,6 @@
+import {
+  "chgttyyr/velocity",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

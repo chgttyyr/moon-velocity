@@ -32,8 +32,9 @@ jobs:
       - name: Run unit, negative, and upstream conformance tests
         run: moon test --target native
 
-      - name: Build and run VTL examples
+      - name: Build and run VTL examples and CLI
         run: |
           moon build --target native
           moon run --target native examples/basic
           moon run --target native examples/report
+          moon run --target native cmd/vtl_cli -- --template 'Hello $name! #foreach($i in [1..3])$i #end' --var name=MoonBit
