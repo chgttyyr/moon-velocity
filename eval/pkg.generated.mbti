@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chgttyyr/velocity/eval"
+
+import {
+  "chgttyyr/velocity/ast",
+  "chgttyyr/velocity/parser",
+  "chgttyyr/velocity/value",
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Engine {
+  // private fields
+}
+pub fn Engine::compile(Self, String) -> @ast.Template raise @value.VtlError
+pub fn Engine::config(Self) -> EngineConfig
+pub fn Engine::new(config? : EngineConfig) -> Self
+pub fn Engine::register_macro_template(Self, String) -> Unit raise @value.VtlError
+pub fn Engine::render(Self, String, @value.Context, loader? : (String) -> String?) -> String raise @value.VtlError
+pub fn Engine::render_template(Self, @ast.Template, @value.Context, loader? : (String) -> String?) -> String raise @value.VtlError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct EngineConfig {
+  strict_mode : Bool
+  space_gobbling : @parser.SpaceGobbling
+  max_parse_depth : Int32
+  max_macro_depth : Int32
+  max_evaluate_depth : Int32
+}
+pub fn EngineConfig::default() -> Self
+pub fn EngineConfig::strict() -> Self
+
+pub struct ForeachMeta {
+  // private fields
+}
+
+// Type aliases
+pub type TemplateLoader = (String) -> String?
+
+// Traits
