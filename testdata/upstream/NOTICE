@@ -1,0 +1,11 @@
+Upstream Conformance Test Fixtures
+==================================
+
+The `.vm` template files and `compare/*.cmp` expected output files in this
+directory are taken unmodified from the Apache Velocity Engine test suite:
+
+  https://github.com/apache/velocity-engine
+  Path: velocity-engine-core/src/test/resources/templates/
+  License: Apache License, Version 2.0
+
+They are included for byte-for-byte conformance verification of `chgttyyr/velocity`.
