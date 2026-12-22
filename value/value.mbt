@@ -62,6 +62,22 @@ pub fn range_get(start : Int64, end : Int64, idx : Int64) -> Int64? {
 }
 
 ///|
+/// Format a `Double` matching Java/Velocity conventions (`4500.0`, `11.0`, `4.5E55`).
+fn format_vtl_double(f : Double) -> String {
+  let raw = f.to_string()
+  if raw.contains("e+") {
+    return raw.replace_all(old="e+", new="E")
+  }
+  if raw.contains("e-") {
+    return raw.replace_all(old="e-", new="E-")
+  }
+  if !raw.contains(".") && !raw.contains("E") && !raw.contains("e") {
+    return raw + ".0"
+  }
+  raw
+}
+
+///|
 /// Format a `Value` to its VTL string representation (matching Velocity conventions:
 /// lists as `[a, b]`, maps as `{k=v}`, booleans as `true`/`false`).
 pub fn Value::to_vtl_string(self : Value) -> String {
@@ -69,7 +85,7 @@ pub fn Value::to_vtl_string(self : Value) -> String {
     Null => ""
     Bool(b) => if b { "true" } else { "false" }
     Int(n) => n.to_string()
-    Float(f) => f.to_string()
+    Float(f) => format_vtl_double(f)
     Str(s) => s
     Range(a, b) => {
       let buf = StringBuilder()

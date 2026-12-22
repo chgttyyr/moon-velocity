@@ -1275,12 +1275,47 @@ fn Parser::parse_number_lit(self : Parser) -> @ast.Expr {
       }
     }
   }
+  // Optional scientific notation exponent: [eE][+-]?[0-9]+
+  let mut has_exp = false
+  let mut exp_neg = false
+  let mut exp_val : Int32 = 0
+  let mantissa_end = self.idx
+  if self.peek() == Some('e') || self.peek() == Some('E') {
+    let mut look = 1
+    if self.peek_at(look) == Some('+') || self.peek_at(look) == Some('-') {
+      look = look + 1
+    }
+    let has_exp_digit = match self.peek_at(look) {
+      Some(c) => is_digit(c)
+      None => false
+    }
+    if has_exp_digit {
+      is_float = true
+      has_exp = true
+      ignore(self.advance()) // 'e' or 'E'
+      if self.peek() == Some('-') {
+        exp_neg = true
+        ignore(self.advance())
+      } else if self.peek() == Some('+') {
+        ignore(self.advance())
+      }
+      while !self.eof() {
+        match self.peek() {
+          Some(ch) if is_digit(ch) => {
+            ignore(self.advance())
+            exp_val = exp_val * 10 + (ch.to_int() - '0'.to_int())
+          }
+          _ => break
+        }
+      }
+    }
+  }
   if is_float {
     let mut int_part : Double = 0.0
     let mut frac_part : Double = 0.0
     let mut frac_scale : Double = 1.0
     let mut in_frac = false
-    for i = start; i < self.idx; i = i + 1 {
+    for i = start; i < mantissa_end; i = i + 1 {
       let ch = self.chars[i]
       if ch == '.' {
         in_frac = true
@@ -1294,7 +1329,15 @@ fn Parser::parse_number_lit(self : Parser) -> @ast.Expr {
         }
       }
     }
-    @ast.FloatLit(int_part + frac_part)
+    let mut val = int_part + frac_part
+    if has_exp && exp_val > 0 {
+      let mut pow10 : Double = 1.0
+      for _k = 0; _k < exp_val; _k = _k + 1 {
+        pow10 = pow10 * 10.0
+      }
+      val = if exp_neg { val / pow10 } else { val * pow10 }
+    }
+    @ast.FloatLit(val)
   } else {
     let mut acc : Int64 = 0L
     for i = start; i < self.idx; i = i + 1 {

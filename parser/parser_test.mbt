@@ -55,6 +55,12 @@ test "parse expressions: precedence, ranges, lists, maps, word operators" {
 
   let e3 = @parser.parse_expr_str("{\"a\": [1, 2], 'b': true}")
   assert_true(e3 is @ast.MapLit(_))
+
+  let e4 = @parser.parse_expr_str("4.5e3")
+  assert_eq(e4, @ast.FloatLit(4500.0))
+
+  let e5 = @parser.parse_expr_str("4.5e-3")
+  assert_eq(e5, @ast.FloatLit(0.0045))
 }
 
 ///|
