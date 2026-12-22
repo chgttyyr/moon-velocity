@@ -630,7 +630,14 @@ fn Parser::parse_directive_into(
       self.expect_char('(', "#foreach requires '('")
       self.skip_expr_ws()
       self.expect_char('$', "#foreach loop variable must start with '$'")
+      let var_formal = self.peek() == Some('{')
+      if var_formal {
+        ignore(self.advance())
+      }
       let var_name = self.parse_ident()
+      if var_formal {
+        self.expect_char('}', "unclosed '${...}' in #foreach variable")
+      }
       self.skip_expr_ws()
       let kw = self.parse_ident()
       if kw != "in" {
@@ -741,7 +748,14 @@ fn Parser::parse_directive_into(
       self.expect_char('(', "#define requires '('")
       self.skip_expr_ws()
       self.expect_char('$', "#define target must start with '$'")
+      let def_formal = self.peek() == Some('{')
+      if def_formal {
+        ignore(self.advance())
+      }
       let dname = self.parse_ident()
+      if def_formal {
+        self.expect_char('}', "unclosed '${...}' in #define target")
+      }
       self.skip_expr_ws()
       self.expect_char(')', "unclosed #define(...)")
       self.maybe_gobble_line(nodes, leading)
