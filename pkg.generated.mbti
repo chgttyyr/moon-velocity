@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chgttyyr/velocity"
+
+import {
+  "chgttyyr/velocity/ast",
+  "chgttyyr/velocity/eval",
+  "chgttyyr/velocity/parser",
+  "chgttyyr/velocity/value",
+}
+
+// Values
+pub fn parse(String, gobbling? : @parser.SpaceGobbling) -> @ast.Template raise @value.VtlError
+
+pub fn render(String, @value.Context, loader? : (String) -> String?) -> String raise @value.VtlError
+
+pub fn render_strict(String, @value.Context, loader? : (String) -> String?) -> String raise @value.VtlError
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @value {type Context}
+
+pub using @eval {type Engine}
+
+pub using @eval {type EngineConfig}
+
+pub using @value {type Pos}
+
+pub using @parser {type SpaceGobbling}
+
+pub using @ast {type Template}
+
+pub type TemplateLoader = (String) -> String?
+
+pub using @value {type Value}
+
+pub using @value {type VtlError}
+
+pub using @value {trait VtlObject}
+
+// Traits
