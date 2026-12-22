@@ -740,7 +740,11 @@ fn Parser::parse_directive_into(
       let body = self.parse_block(EndOnly("#macro"))
       let end_leading = trailing_line_indent(body)
       ignore(self.consume_directive_header()) // #end
-      self.maybe_gobble_line(body, end_leading)
+      if end_leading is Some(_) {
+        self.maybe_gobble_line(body, end_leading)
+      } else {
+        self.maybe_gobble_line(nodes, leading)
+      }
       nodes.push(@ast.MacroDefDirective(mname, params, body))
     }
     "define" => {
@@ -762,7 +766,11 @@ fn Parser::parse_directive_into(
       let body = self.parse_block(EndOnly("#define"))
       let end_leading = trailing_line_indent(body)
       ignore(self.consume_directive_header()) // #end
-      self.maybe_gobble_line(body, end_leading)
+      if end_leading is Some(_) {
+        self.maybe_gobble_line(body, end_leading)
+      } else {
+        self.maybe_gobble_line(nodes, leading)
+      }
       nodes.push(@ast.DefineDirective(dname, body))
     }
     "end" | "else" | "elseif" =>
