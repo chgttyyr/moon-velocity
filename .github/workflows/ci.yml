@@ -29,8 +29,10 @@ jobs:
       - name: Check project
         run: moon check
 
-      - name: Run unit, negative, and upstream conformance tests
-        run: moon test --target native
+      - name: Run unit, negative, and upstream conformance tests (native & wasm-gc)
+        run: |
+          moon test --target native
+          moon test --target wasm-gc
 
       - name: Build and run VTL examples and CLI
         run: |

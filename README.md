@@ -55,8 +55,9 @@ Requires MoonBit toolchain `>= 1.0.0-rc1` (developed and verified on `moonc v1.0
 moon fmt --check
 moon check
 
-# 2. Run all unit, negative, and upstream byte-for-byte conformance tests
+# 2. Run all unit, negative, and upstream byte-for-byte conformance tests (native & wasm-gc)
 moon test --target native
+moon test --target wasm-gc
 
 # 3. Run the VTL examples and CLI
 moon run --target native examples/basic

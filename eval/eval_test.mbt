@@ -206,3 +206,70 @@ test "negative runtime tests: macro arity, missing template, division by zero, r
   }
   assert_true(rec is Err(@value.MaxDepthExceeded(_, _)))
 }
+
+///|
+test "macro hoisting, real recursion, and #stop isolation inside #parse" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+
+  // Forward-referenced macro call (defined below call site)
+  let hoisted =
+    #|#banner("Top")
+    #|#macro(banner $t)[$t]#end
+  assert_eq(eng.render(hoisted, ctx), "[Top]")
+
+  // Recursive macro with proper lexical parameter scoping
+  let countdown =
+    #|#macro(cd $n)#if($n > 0)$n,#set($next = $n - 1)#cd($next)#else go!#end#end#cd(3)
+  assert_eq(eng.render(countdown, ctx), "3,2,1, go!")
+
+  // #stop inside #parse stops only the sub-template; parent continues
+  let loader : @eval.TemplateLoader = fn(name) {
+    if name == "part.vm" {
+      Some("A#stop B")
+    } else {
+      None
+    }
+  }
+  assert_eq(eng.render("[#parse('part.vm')]-C", ctx, loader~), "[A]-C")
+}
+
+///|
+test "strict mode edge cases and whitespace gobbling modes (Lines vs Bc vs None)" {
+  let strict = @eval.Engine::new(config=@eval.EngineConfig::strict())
+  let ctx = @value.Context::new()
+  ctx.set("item", @value.Object({ title: "Pen", price: 10L, }))
+  ctx.set("nullable", @value.Null)
+
+  // Defined null with silent $!nullable outputs "" even in strict mode
+  assert_eq(strict.render("[$!nullable]", ctx), "[]")
+  // Undefined property / method on defined object raises StrictReferenceError
+  let bad_prop : Result[String, @value.VtlError] = Ok(
+    strict.render("$item.unknownProp", ctx),
+  ) catch {
+    e => Err(e)
+  }
+  assert_eq(bad_prop, Err(@value.StrictReferenceError("$item.unknownProp")))
+
+  let bad_meth : Result[String, @value.VtlError] = Ok(
+    strict.render("$item.noSuchMethod()", ctx),
+  ) catch {
+    e => Err(e)
+  }
+  assert_eq(bad_meth, Err(@value.StrictReferenceError("$item.noSuchMethod()")))
+
+  // Gobbling modes comparison on indented #if
+  let src = "  #if(true)\n  hi\n  #end\n"
+  let e_lines = @eval.Engine::new()
+  let e_bc = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let e_none = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::None,
+  })
+  assert_eq(e_lines.render(src, ctx), "  hi\n")
+  assert_eq(e_bc.render(src, ctx), "    hi\n  ")
+  assert_eq(e_none.render(src, ctx), "  \n  hi\n  \n")
+}

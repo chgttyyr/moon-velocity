@@ -82,6 +82,15 @@ pub fn Engine::render_template(
   for entry in self.global_macros {
     macros[entry.0] = entry.1
   }
+  // Hoist top-level #macro / #velocimacro definitions so macros may be invoked
+  // before their definition appears in the template (matching Velocity semantics).
+  for node in tpl.nodes {
+    match node {
+      @ast.MacroDefDirective(name, params, body) =>
+        macros[name] = { params, body, }
+      _ => ()
+    }
+  }
   let state : EvalState = {
     config: self.config,
     ctx,
