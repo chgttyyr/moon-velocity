@@ -1,11 +1,28 @@
-Upstream Conformance Test Fixtures
-==================================
+Apache Velocity
+
+Copyright (C) 2000-2007 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+
+---
 
 The `.vm` template files and `compare/*.cmp` expected output files in this
-directory are taken unmodified from the Apache Velocity Engine test suite:
+directory are copied unmodified from the Apache Velocity Engine test suite
+under the Apache License, Version 2.0:
 
-  https://github.com/apache/velocity-engine
-  Path: velocity-engine-core/src/test/resources/templates/
-  License: Apache License, Version 2.0
+  Repository: https://github.com/apache/velocity-engine
+  Upstream path: velocity-engine-core/src/test/resources/templates/
+  License: Apache License, Version 2.0 (see repository root `LICENSE`)
 
-They are included for byte-for-byte conformance verification of `chgttyyr/velocity`.
+Included fixtures:
+  - arithmetic.vm / compare/arithmetic.cmp
+  - block.vm / compare/block.cmp
+  - comment.vm / compare/comment.cmp
+  - escape2.vm / compare/escape2.cmp
+  - foreach-array.vm / compare/foreach-array.cmp
+  - foreach-variable.vm / compare/foreach-variable.cmp
+  - interpolation.vm / compare/interpolation.cmp
+  - logical.vm / compare/logical.cmp
+  - map.vm / compare/map.cmp
+  - range.vm / compare/range.cmp

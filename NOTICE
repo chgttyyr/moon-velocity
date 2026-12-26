@@ -1,0 +1,25 @@
+moon-velocity (chgttyyr/velocity)
+Copyright 2026 chgttyyr
+
+This product includes test materials copied from Apache Velocity:
+
+=========================================================================
+Apache Velocity
+
+Copyright (C) 2000-2007 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
+=========================================================================
+
+Specifically, the following files in this repository contain unmodified
+test templates (`.vm`) and expected comparison outputs (`.cmp`) copied
+from Apache Velocity Engine (https://github.com/apache/velocity-engine,
+path `velocity-engine-core/src/test/resources/templates/`), licensed
+under the Apache License, Version 2.0:
+
+  - testdata/upstream/*.vm
+  - testdata/upstream/compare/*.cmp
+  - eval/upstream_conformance_test.mbt (embedded `.vm` / `.cmp` strings)
+
+See `LICENSE` for the full text of the Apache License, Version 2.0.

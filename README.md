@@ -66,6 +66,8 @@ moon run --target native cmd/vtl_cli -- --template 'Hello $name! #foreach($i in 
 
 ## License & Attribution
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) and [testdata/upstream/NOTICE](testdata/upstream/NOTICE) for required third-party copyright and attribution notices.
 
-Informed by the Apache-2.0 licensed upstream project [apache/velocity-engine](https://github.com/apache/velocity-engine) and the official [Apache Velocity 2.4 VTL Reference](https://velocity.apache.org/engine/2.4/vtl-reference.html).
+This product includes test materials (`testdata/upstream/` and the embedded `.vm` / `.cmp` fixtures in `eval/upstream_conformance_test.mbt`) copied from **Apache Velocity** ([apache/velocity-engine](https://github.com/apache/velocity-engine)), Copyright (C) 2000-2007 The Apache Software Foundation, developed at The Apache Software Foundation (http://www.apache.org/) and distributed under the Apache License, Version 2.0.
+
+Engine design and behavior were also informed by the official [Apache Velocity 2.4 VTL Reference](https://velocity.apache.org/engine/2.4/vtl-reference.html).
