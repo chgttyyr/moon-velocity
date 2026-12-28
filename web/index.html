@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>moon-velocity — Apache Velocity (VTL) Playground in MoonBit</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>moon-velocity Playground</h1>
+      <p class="subtitle">Pure, zero-dependency Apache Velocity 2.4.1 (VTL) engine compiled from MoonBit to JS</p>
+    </div>
+    <div class="links">
+      <a href="https://github.com/chgttyyr/moon-velocity" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://mooncakes.io/docs/chgttyyr/velocity" target="_blank" rel="noopener">mooncakes.io</a>
+    </div>
+  </header>
+
+  <section class="toolbar">
+    <label>
+      Preset:
+      <select id="preset"></select>
+    </label>
+    <label>
+      Whitespace Gobbling:
+      <select id="gobbling">
+        <option value="lines" selected>lines (Velocity 2.x default)</option>
+        <option value="structured">structured</option>
+        <option value="bc">bc (Velocity 1.x)</option>
+        <option value="none">none</option>
+      </select>
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" id="strict" />
+      runtime.strict_mode
+    </label>
+    <span id="status" class="badge">Loading engine...</span>
+  </section>
+
+  <main class="grid">
+    <div class="panel">
+      <div class="panel-header">VTL Template (<code>.vm</code>)</div>
+      <textarea id="template" spellcheck="false"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Context Variables (<code>key=value</code>, supports ints, bools, <code>[a, b]</code> lists)</div>
+      <textarea id="vars" spellcheck="false"></textarea>
+    </div>
+    <div class="panel output-panel">
+      <div class="panel-header">Rendered Output</div>
+      <pre id="output"></pre>
+    </div>
+  </main>
+
+  <footer>
+    <span>Built with <strong>MoonBit</strong> (<code>chgttyyr/velocity</code>) &middot; Apache-2.0 License &middot; Supports built-in loader partials: <code>header.vm</code>, <code>footer.vm</code>, <code>badge.vm</code></span>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

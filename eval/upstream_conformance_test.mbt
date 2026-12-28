@@ -26,13 +26,28 @@
 // `testdata/upstream/NOTICE` for full attribution details.
 
 ///|
-/// Byte-for-byte conformance tests against 13 unmodified upstream Apache
+/// Byte-for-byte conformance tests against 28 unmodified upstream Apache
 /// Velocity Engine `.vm` / `.cmp` regression fixtures (`testdata/upstream/`).
 struct TestProvider {}
 
 ///|
-impl @value.VtlObject for TestProvider with fn get_property(_self, _p) {
-  None
+fn provider_hashtable() -> @value.Value {
+  @value.Map(
+    Map([
+      ("key2", @value.Str("value2")),
+      ("key1", @value.Str("value1")),
+      ("key0", @value.Str("value0")),
+    ]),
+  )
+}
+
+///|
+impl @value.VtlObject for TestProvider with fn get_property(_self, prop) {
+  match prop {
+    "Title" | "title" => Some(@value.Str("lunatic"))
+    "Hashtable" | "hashtable" => Some(provider_hashtable())
+    _ => None
+  }
 }
 
 ///|
@@ -84,13 +99,15 @@ impl @value.VtlObject for TestProvider with fn call_method(_self, name, args) {
       }
       Some(@value.Str(buf.to_string()))
     }
+    "getTitle" => Some(@value.Str("lunatic"))
+    "getHashtable" => Some(provider_hashtable())
     _ => None
   }
 }
 
 ///|
 impl @value.VtlObject for TestProvider with fn to_vtl_string(_self) {
-  "TestProvider"
+  "test provider"
 }
 
 ///|
@@ -343,5 +360,257 @@ test "upstream conformance: array.vm == array.cmp" {
   )
   assert_eq(
     actual, "\n\n\na b c \n\n1 2 \na b \n1 2 \na \na \na \n\n\n    > a <\n    > a <   > b <\n    > 1 <   > 2 <\n    > 1 <   > 2 <\n\n\n$p.m( [ $A.g(1), $title ])\n$pp.messageFormat( [ $Abc.get($sti), $title, $ti, $sti, 'bodytext' ], $subtopicTemplate)\n\n\n\n3\n",
+  )
+}
+
+///|
+test "upstream conformance: comment-eof.vm == comment-eof.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "## Test to see if ##EOF gives an error\ntest\n##", ctx,
+  )
+  assert_eq(actual, "test\n")
+}
+
+///|
+test "upstream conformance: curly-directive.vm == curly-directive.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#*\n\nCheck to see if directives with curly braces around them parse properly.\n\n*#\n\n#{if} (true)\n    this is a test\n#{elseif} (true)\n    more text\n#{else}\n    this is a test\n#end\n\n## a more realistic example\n#if(true)sometext#{else}more text#{end}and yet more\n\n### others\n#{set} ($a = 3)\n\n#{macro}(mymacro)\n    hello\n#{end}\n\n#{mymacro}()\n\n#foreach ($a in [1..3])x#{end}\n\n## Check escaped directives\n\n\\#if\n\\#else\n\\#elseif\n\\#set\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n    this is a test\n\nsometextand yet more\n\n\n\n    hello\n\nxxx\n\n#if\n#else\n#elseif\n#set\n",
+  )
+}
+
+///|
+test "upstream conformance: equality.vm == equality.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#*\n\n@test equality.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#set($user = \"jason\")\n#set($login = false)\n#set($count = 5)\n\n#if ($user == \"jason\")\n    the user $user is logged in!\n#end\n\n\n#if ($count == 5)\n    the count is 5!\n#end\n\n#if ($login == false)\n    the user isn't logged in.\n#end\n\n#if ($count != 3)\n    \\$count is not equal to 3\n#end\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\n    the user jason is logged in!\n\n\n    the count is 5!\n\n    the user isn't logged in.\n\n    $count is not equal to 3\n",
+  )
+}
+
+///|
+test "upstream conformance: escape.vm == escape.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  ctx.set("provider", @value.Object(TestProvider::{ }))
+  let actual = eng.render(
+    "#*\n\n@test escape.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n\\A\n\n\\#set($woo = \"bar\")\n#set($woo = \"bar\")\n\n\\$woo => $woo\n\nThe following should print 'as is' : \n$f\\oo\n\\a\n\"\\r\"\n\nNow, test the built in directives. Note that $foo isn't in the context :\n\\#set($foo = $foo + 1)\n\\#set(\\$foo = $foo + 1)\n\\#if($foo)\n\\#if ( $foo )\n\\#else\n\\#end\n\\#elseif(\n\nNow, a reference not in the context:\n\\$foo -> $foo\n\\#if($foo)\n\\#if(\\$foo)\n\nPut it in :\n#set($foo = 1)\n\\$foo -> $foo\n\\#if($foo)\n\\#if(\\$foo)\n\nThis isn't in the context, so we get the full monty :\n\t\\$woobie.blagh()\n\nThe following two are references :\n\t\\$provider.Title = $provider.Title\n\t\\$provider.getTitle() = $provider.getTitle()\n\nNow, pluggable directives:\n\n\\#notadirective\n\\#foreach\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\\A\n\n#set($woo = \"bar\")\n\n$woo => bar\n\nThe following should print 'as is' : \n$f\\oo\n\\a\n\"\\r\"\n\nNow, test the built in directives. Note that $foo isn't in the context :\n#set($foo = $foo + 1)\n#set(\\$foo = $foo + 1)\n#if($foo)\n#if ( $foo )\n#else\n#end\n#elseif(\n\nNow, a reference not in the context:\n\\$foo -> $foo\n#if($foo)\n#if(\\$foo)\n\nPut it in :\n$foo -> 1\n#if(1)\n#if($foo)\n\nThis isn't in the context, so we get the full monty :\n\t\\$woobie.blagh()\n\nThe following two are references :\n\t$provider.Title = lunatic\n\t$provider.getTitle() = lunatic\n\nNow, pluggable directives:\n\n\\#notadirective\n#foreach\n\n",
+  )
+}
+
+///|
+test "upstream conformance: foreach-map.vm == foreach-map.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  ctx.set("provider", @value.Object(TestProvider::{ }))
+  let actual = eng.render(
+    "#**\n\n@test foreach-map.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#foreach ($element in $provider.Hashtable)\n    $element\n#end    \n",
+    ctx,
+  )
+  assert_eq(actual, "\n\n    value2\n    value1\n    value0\n")
+}
+
+///|
+test "upstream conformance: foreach-null-list.vm == foreach-null-list.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  ctx.set(
+    "nullList",
+    @value.List([@value.Str("a"), @value.Str("b"), @value.Null, @value.Str("d")]),
+  )
+  let actual = eng.render(
+    "#*\n\n@test foreach-null-list.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\nForeach with a list that contains null.\n\n#foreach ($element in $nullList)\n    This is $element.\n    $foreach.count\n#end\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\nForeach with a list that contains null.\n\n    This is a.\n    1\n    This is b.\n    2\n    This is $element.\n    3\n    This is d.\n    4\n",
+  )
+}
+
+///|
+test "upstream conformance: formal.vm == formal.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  ctx.set("provider", @value.Object(TestProvider::{ }))
+  let actual = eng.render(
+    "#*\n\n@test formal.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n1. $!{provider.Title}\n\n2. $provider.Title\n\n3. $!provider.Title\n\n4. ${provider.Title}\n\n${provider.Title}${provider.Title}\n\n${provider.Title}MapBuilder\n\n${provider.Title}.map.${provider.Title}MapBuilder\n\n#set($this = \"this\")\n#set($that = \"that\")\n\n${this}${that}\n\n${provider.getTitle()}\n\n$provider.getHashtable().get( \"key0\")\n$provider.getHashtable().get(\"key1\" )\n$provider.getHashtable().get(   \"key2\"                 )\n$provider.getHashtable().get(\"floogie!\")\n\n## curly wierdness\n\n{$provider.Title\n$provider.Title}\n{$provider.Title}\n$provider}.Title\n${provider}.Title\n$provider{.Title\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n1. lunatic\n\n2. lunatic\n\n3. lunatic\n\n4. lunatic\n\nlunaticlunatic\n\nlunaticMapBuilder\n\nlunatic.map.lunaticMapBuilder\n\n\nthisthat\n\nlunatic\n\nvalue0\nvalue1\nvalue2\n$provider.getHashtable().get(\"floogie!\")\n\n\n{lunatic\nlunatic}\n{lunatic}\ntest provider}.Title\ntest provider.Title\ntest provider{.Title\n\n",
+  )
+}
+
+///|
+test "upstream conformance: if.vm == if.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#*\n\n@test if.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#if (true)\n    this is true\n#end\n\n#if (false)\n    this is false\n#end\n\n#if ($foo)\n    this isn't defined yet.\n#end\n",
+    ctx,
+  )
+  assert_eq(actual, "\n\n    this is true\n\n\n")
+}
+
+///|
+test "upstream conformance: loop.vm == loop.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  ctx.set("provider", @value.Object(TestProvider::{ }))
+  ctx.set(
+    "list",
+    @value.List([
+      @value.Str("ArrayList element 1"),
+      @value.Str("ArrayList element 2"),
+      @value.Str("ArrayList element 3"),
+      @value.Str("ArrayList element 4"),
+    ]),
+  )
+  let actual = eng.render(
+    "#*\n\n@test loop.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#foreach ($element in $list)\n    #set($foo = $provider.concat([\"<\", $element, \">\"]))\n    $provider.concat(\"hello\", $foo)\n#end\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n    hello< ArrayList element 1 > \n    hello< ArrayList element 2 > \n    hello< ArrayList element 3 > \n    hello< ArrayList element 4 > \n",
+  )
+}
+
+///|
+test "upstream conformance: newline.vm == newline.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#macro(woogie $a)\nThis is $a\n#end\n\n#woogie(\n\"a string\"\n)\n\n#macro(\n   name \n   $thing\n)\nCall $thing\n#end\n\n#name(\"woog\")\n\n#set($foo = \n\"hello there\")\n\n$foo\n\n#set($list = \n\t[1..10])\n\n#foreach($item \nin $list)\n$item\n#end\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\nThis is a string\n\n\nCall woog\n\n\nhello there\n\n\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n",
+  )
+}
+
+///|
+test "upstream conformance: shorthand.vm == shorthand.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "<input type=\"text\" name=\"email\" value=\"$!email\">\n", ctx,
+  )
+  assert_eq(actual, "<input type=\"text\" name=\"email\" value=\"\">\n")
+}
+
+///|
+test "upstream conformance: stop1.vm == stop1.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "This page checks the stop directive in the main body\n\n#stop\n\nthis should not render\n\ncheck reference\n#set($a = 10)\n$a\n\ncheck method call\n$a.toString()\n\ncheck escaped directive\n\\#if\n\ncheck escaped reference\n\\$a\n\n",
+    ctx,
+  )
+  assert_eq(actual, "This page checks the stop directive in the main body\n\n")
+}
+
+///|
+test "upstream conformance: stop2.vm == stop2.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "This page checks the stop directive inside an if statement\n\n#if(false)\n\n    #stop\n\n#end\n\nthis should render\n\n#if(true)\n\n#stop\n\n#end\n\nthis should not render\n\ncheck reference\n#set($a = 10)\n$a\n\ncheck method call\n$a.toString()\n\ncheck escaped directive\n\\#if\n\ncheck escaped reference\n\\$a\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "This page checks the stop directive inside an if statement\n\n\nthis should render\n\n\n",
+  )
+}
+
+///|
+test "upstream conformance: stop3.vm == stop3.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let loader : @eval.TemplateLoader = fn(name) {
+    if name == "stop3-include.vm" {
+      Some(
+        "A line from stop3-include.vm\n#stop\nThis line should not be seen.\n",
+      )
+    } else {
+      None
+    }
+  }
+  let actual = eng.render(
+    "This test checks the stop directive when included from a parse directive.\n\n#set($foo = \"stop3-include.vm\")\nFoo is: $foo\n#parse(\"$foo\")\nSince the template issued a stop, this line should not be visible.\n#parse(\"$foo\")\n\n",
+    ctx,
+    loader~,
+  )
+  assert_eq(
+    actual, "This test checks the stop directive when included from a parse directive.\n\nFoo is: stop3-include.vm\nA line from stop3-include.vm\n",
+  )
+}
+
+///|
+test "upstream conformance: velocimacro2.vm == velocimacro2.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#**\n\n@test velocimacro2.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression\ntest doesn't fail incorrectly.\n\n*#\n#macro( foo $a )\n  Hello from foo : $a\n#end\n\n#macro( foo2 $a )\n  Hello from foo2 : $a\n#end\n\n#macro( foo_two $a )\n  Hello from foo_two : $a\n#end\n\n#foo( \"hi\" )\n#foo2( \"hi\" )\n#foo_two( \"hi\" )\n\n\n#foo( $notincontext )\n#foo( $notincontext.getThing() )\n\n#macro( tester $a )\n  #if($a)\n    $a :  yes\n  #else\n    $a :  no\n  #end\n#end\n\n##\n## test to see if we can print these\n## as schmoo\n##\n\n#tester( $notincontext )\n#tester( $notincontext.woogie() )\n\n#set($foo = \"bar\")\n\n#tester($foo)\n\n#foo2( ${foo} )\n\n#macro( poundthis $truth )\n  #if ($truth )\n    <td align=center class=v10><b>#</b></td>\n    <td align=center class=v10><b> # </b></td>\n    <td align=center class=v10><b>\\#</b></td>\n  #end\n#end\n\n#poundthis( true )\n\n##\n## test for bug reported when stringlit changed to on-init parsing\n##\n\n#macro( blorp $bar ) $bar #end\n#macro( schlorp $i )#blorp( \"hi $i\" ) #end\n\n#schlorp(\"victor\")\n\n\n##\n## test all directive arg types\n##\n\n#macro(dirarg $a)\n>$a<\n#end\n\n#set($ref = 1)\n\n#dirarg(1)\n#dirarg(true)\n#dirarg(false)\n#dirarg(\"hello\")\n#dirarg('hello')\n#dirarg($ref)\n#dirarg([1..10])\n#dirarg(['a','b',$ref])\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\n\n  Hello from foo : hi\n  Hello from foo2 : hi\n  Hello from foo_two : hi\n\n\n  Hello from foo : $a\n  Hello from foo : $a\n\n\n\n      $a :  no\n        $a :  no\n  \n\n      bar :  yes\n  \n  Hello from foo2 : bar\n\n\n      <td align=center class=v10><b>#</b></td>\n    <td align=center class=v10><b> # </b></td>\n    <td align=center class=v10><b>\\#</b></td>\n  \n\n\n hi victor  \n\n\n\n\n>1<\n>true<\n>false<\n>hello<\n>hello<\n>1<\n>[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]<\n>[a, b, 1]<\n\n",
   )
 }

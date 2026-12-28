@@ -1,6 +1,7 @@
 # moon-velocity (`chgttyyr/velocity`)
 
 [![CI](https://github.com/chgttyyr/moon-velocity/actions/workflows/ci.yml/badge.svg)](https://github.com/chgttyyr/moon-velocity/actions/workflows/ci.yml)
+[![Playground](https://img.shields.io/badge/Live_Playground-GitHub_Pages-38bdf8)](https://chgttyyr.github.io/moon-velocity/)
 
 Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template Language (VTL)** parser and rendering engine, aligned with the [Apache Velocity Engine 2.4 VTL Reference](https://velocity.apache.org/engine/2.4/vtl-reference.html) and verified byte-for-byte against upstream `.vm` / `.cmp` regression fixtures.
 
@@ -38,11 +39,12 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 - `velocity.mbt` (`chgttyyr/velocity`): Root facade re-exporting `Engine`, `Context`, `Value`, `VtlObject`, `render`, and `render_strict`.
 - `examples/`: Runnable `.vm` examples (`examples/basic` with custom `VtlObject` and block macros; `examples/report` with `#include`/`#parse`/`#define`/`#evaluate` in strict mode; `examples/codegen` generating SQL DDL & MoonBit structs using `SpaceGobbling::Structured`).
 - `cmd/vtl_cli/`: Runnable CLI tool (`--template`, `--var k=v`, `--strict`, `--gobble lines|structured|bc|none`).
-- `testdata/upstream/`: 13 unmodified `.vm` / `compare/*.cmp` regression fixtures from `apache/velocity-engine` verified byte-for-byte in `eval/upstream_conformance_test.mbt`.
+- `cmd/web_demo/` & `web/`: Interactive browser VTL Playground compiled from MoonBit to JS (`moon build --target js --release cmd/web_demo`) and deployed via GitHub Pages.
+- `testdata/upstream/`: 28 unmodified `.vm` / `compare/*.cmp` regression fixtures from `apache/velocity-engine` verified byte-for-byte in `eval/upstream_conformance_test.mbt`.
 
 ## Upstream Conformance Alignment
 
-`eval/upstream_conformance_test.mbt` performs exact byte-for-byte comparison against 13 unmodified upstream `.vm` / `.cmp` fixtures from `apache/velocity-engine` (`range.vm`, `comment.vm`, `escape2.vm`, `interpolation.vm`, `logical.vm`, `foreach-variable.vm`, `arithmetic.vm`, `map.vm`, `block.vm`, `foreach-array.vm`, `ifstatement.vm`, `quotes.vm`, `array.vm`):
+`eval/upstream_conformance_test.mbt` performs exact byte-for-byte comparison against **28 unmodified upstream `.vm` / `.cmp` fixtures** from `apache/velocity-engine` (`range`, `comment`, `comment-eof`, `escape`, `escape2`, `interpolation`, `logical`, `equality`, `if`, `ifstatement`, `curly-directive`, `foreach-variable`, `foreach-array`, `foreach-map`, `foreach-null-list`, `loop`, `arithmetic`, `map`, `block`, `quotes`, `array`, `formal`, `shorthand`, `newline`, `stop1`, `stop2`, `stop3`, `velocimacro2`):
 - Fixtures requiring Java helper objects (`$provider.concat` in `interpolation.vm`, `$templatenumber1` in `logical.vm`) are faithfully reproduced using MoonBit's `VtlObject` trait (`TestProvider`, `TemplateNum`).
 - Upstream fixtures that specifically exercise Java reflection / JVM classes (e.g., `classloader`, `method_reflection`, Java `Calendar`/`Math` static reflection) are out of scope per the non-reflection boundary above.
 
@@ -51,7 +53,7 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 Published on [mooncakes.io](https://mooncakes.io/docs/chgttyyr/velocity):
 
 ```bash
-moon add chgttyyr/velocity@0.1.1
+moon add chgttyyr/velocity@0.1.2
 ```
 
 ## Quick Start & Reproducible Verification
