@@ -34,9 +34,11 @@ jobs:
           moon test --target native
           moon test --target wasm-gc
 
-      - name: Build and run VTL examples and CLI
+      - name: Build and run VTL examples, CLI, and benchmarks
         run: |
           moon build --target native
           moon run --target native examples/basic
           moon run --target native examples/report
+          moon run --target native examples/codegen
           moon run --target native cmd/vtl_cli -- --template 'Hello $name! #foreach($i in [1..3])$i #end' --var name=MoonBit
+          moon bench --target native eval
