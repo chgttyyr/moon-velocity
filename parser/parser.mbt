@@ -555,6 +555,7 @@ fn Parser::parse_directive_into(
 ) -> Unit raise @value.VtlError {
   let start_pos = self.pos()
   let leading = trailing_line_indent(nodes)
+  let leading_str = trailing_line_indent_str(nodes)
   let (name, is_block_macro) = self.consume_directive_header()
 
   if is_block_macro {
@@ -564,6 +565,12 @@ fn Parser::parse_directive_into(
     let end_leading = trailing_line_indent(body)
     ignore(self.consume_directive_header()) // #end
     self.maybe_gobble_line(body, end_leading)
+    if self.gobbling == SpaceGobbling::Structured {
+      match leading_str {
+        Some(dir_ind) => dedent_structured_body(body, dir_ind)
+        None => ()
+      }
+    }
     nodes.push(@ast.MacroCallDirective(name, args, Some(body), 0))
     return
   }
@@ -632,6 +639,20 @@ fn Parser::parse_directive_into(
           )
         }
       }
+      if self.gobbling == SpaceGobbling::Structured {
+        match leading_str {
+          Some(dir_ind) => {
+            for br in branches {
+              dedent_structured_body(br.1, dir_ind)
+            }
+            match else_body {
+              Some(eb) => dedent_structured_body(eb, dir_ind)
+              None => ()
+            }
+          }
+          None => ()
+        }
+      }
       nodes.push(@ast.IfDirective(branches, else_body))
     }
     "foreach" => {
@@ -679,6 +700,18 @@ fn Parser::parse_directive_into(
           self.pos(),
           "unexpected #\{next_name} inside #foreach",
         )
+      }
+      if self.gobbling == SpaceGobbling::Structured {
+        match leading_str {
+          Some(dir_ind) => {
+            dedent_structured_body(body, dir_ind)
+            match else_body {
+              Some(eb) => dedent_structured_body(eb, dir_ind)
+              None => ()
+            }
+          }
+          None => ()
+        }
       }
       nodes.push(@ast.ForeachDirective(var_name, iter_expr, body, else_body))
     }
@@ -755,6 +788,12 @@ fn Parser::parse_directive_into(
       } else {
         self.maybe_gobble_line(nodes, leading)
       }
+      if self.gobbling == SpaceGobbling::Structured {
+        match leading_str {
+          Some(dir_ind) => dedent_structured_body(body, dir_ind)
+          None => ()
+        }
+      }
       nodes.push(@ast.MacroDefDirective(mname, params, body))
     }
     "define" => {
@@ -780,6 +819,12 @@ fn Parser::parse_directive_into(
         self.maybe_gobble_line(body, end_leading)
       } else {
         self.maybe_gobble_line(nodes, leading)
+      }
+      if self.gobbling == SpaceGobbling::Structured {
+        match leading_str {
+          Some(dir_ind) => dedent_structured_body(body, dir_ind)
+          None => ()
+        }
       }
       nodes.push(@ast.DefineDirective(dname, body))
     }

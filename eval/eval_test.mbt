@@ -258,9 +258,13 @@ test "strict mode edge cases and whitespace gobbling modes (Lines vs Bc vs None)
   }
   assert_eq(bad_meth, Err(@value.StrictReferenceError("$item.noSuchMethod()")))
 
-  // Gobbling modes comparison on indented #if
-  let src = "  #if(true)\n  hi\n  #end\n"
+  // Gobbling modes comparison on indented #if (Lines vs Structured vs Bc vs None)
+  let src = "<div>\n  #if(true)\n    <p>hi</p>\n    <p>ok</p>\n  #end\n</div>\n"
   let e_lines = @eval.Engine::new()
+  let e_structured = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Structured,
+  })
   let e_bc = @eval.Engine::new(config={
     ..@eval.EngineConfig::default(),
     space_gobbling: @parser.SpaceGobbling::Bc,
@@ -269,7 +273,20 @@ test "strict mode edge cases and whitespace gobbling modes (Lines vs Bc vs None)
     ..@eval.EngineConfig::default(),
     space_gobbling: @parser.SpaceGobbling::None,
   })
-  assert_eq(e_lines.render(src, ctx), "  hi\n")
-  assert_eq(e_bc.render(src, ctx), "    hi\n  ")
-  assert_eq(e_none.render(src, ctx), "  \n  hi\n  \n")
+  assert_eq(
+    e_lines.render(src, ctx),
+    "<div>\n    <p>hi</p>\n    <p>ok</p>\n</div>\n",
+  )
+  assert_eq(
+    e_structured.render(src, ctx),
+    "<div>\n  <p>hi</p>\n  <p>ok</p>\n</div>\n",
+  )
+  assert_eq(
+    e_bc.render(src, ctx),
+    "<div>\n      <p>hi</p>\n    <p>ok</p>\n  </div>\n",
+  )
+  assert_eq(
+    e_none.render(src, ctx),
+    "<div>\n  \n    <p>hi</p>\n    <p>ok</p>\n  \n</div>\n",
+  )
 }
