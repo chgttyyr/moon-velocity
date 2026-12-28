@@ -46,6 +46,14 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 - Fixtures requiring Java helper objects (`$provider.concat` in `interpolation.vm`, `$templatenumber1` in `logical.vm`) are faithfully reproduced using MoonBit's `VtlObject` trait (`TestProvider`, `TemplateNum`).
 - Upstream fixtures that specifically exercise Java reflection / JVM classes (e.g., `classloader`, `method_reflection`, Java `Calendar`/`Math` static reflection) are out of scope per the non-reflection boundary above.
 
+## Installation
+
+Published on [mooncakes.io](https://mooncakes.io/docs/chgttyyr/velocity):
+
+```bash
+moon add chgttyyr/velocity@0.1.0
+```
+
 ## Quick Start & Reproducible Verification
 
 Requires MoonBit toolchain `>= 1.0.0-rc1` (developed and verified on `moonc v1.0.0-rc2`, zero external dependencies).

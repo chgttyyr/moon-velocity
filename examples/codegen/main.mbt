@@ -63,8 +63,16 @@ fn main {
     #|## Generated SQL + MoonBit model
     #|CREATE TABLE $table (
     #|  #foreach($f in $fields)
-    #|    #set($nullMod = "")#if(!$f.nullable)#set($nullMod = " NOT NULL")#end
-    #|    #set($comma = "")#if($foreach.hasNext)#set($comma = ",")#end
+    #|    #if($f.nullable)
+    #|      #set($nullMod = "")
+    #|    #else
+    #|      #set($nullMod = " NOT NULL")
+    #|    #end
+    #|    #if($foreach.hasNext)
+    #|      #set($comma = ",")
+    #|    #else
+    #|      #set($comma = "")
+    #|    #end
     #|    $f.name $f.sqlType$nullMod$comma
     #|  #end
     #|);

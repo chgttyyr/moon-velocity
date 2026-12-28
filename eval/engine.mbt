@@ -308,6 +308,11 @@ fn EvalState::render_ref(
       }
     None => {
       if self.config.strict_mode {
+        if bs % 2 == 1 {
+          out.write_string(repeat_bs((bs - 1) / 2))
+          out.write_string(ref_expr.raw)
+          return
+        }
         raise @value.StrictReferenceError(ref_expr.raw)
       }
       if ref_expr.silent && bs == 0 {
@@ -548,7 +553,20 @@ fn EvalState::eval_macro_call(
 ) -> Flow raise @value.VtlError {
   let mdef = match self.macros.get(name) {
     Some(m) => m
-    None => raise @value.EvalError("undefined macro '#\{name}'")
+    None =>
+      if self.config.strict_mode || block_body is Some(_) {
+        raise @value.EvalError("undefined macro '#\{name}'")
+      } else {
+        out.write_string("#\{name}(")
+        for i = 0; i < arg_exprs.length(); i = i + 1 {
+          if i > 0 {
+            out.write_string(", ")
+          }
+          out.write_string(self.eval_expr(arg_exprs[i]).to_vtl_string())
+        }
+        out.write_char(')')
+        return Normal
+      }
   }
   let mut min_required = 0
   for p in mdef.params {

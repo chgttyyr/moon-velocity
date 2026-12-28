@@ -289,4 +289,22 @@ test "strict mode edge cases and whitespace gobbling modes (Lines vs Bc vs None)
     e_none.render(src, ctx),
     "<div>\n  \n    <p>hi</p>\n    <p>ok</p>\n  \n</div>\n",
   )
+
+  // Non-strict unknown #macro(...) renders as schmoo text; strict raises EvalError
+  assert_eq(e_lines.render("#unknownMacro(1, 2)", ctx), "#unknownMacro(1, 2)")
+  let strict_macro : Result[String, @value.VtlError] = Ok(
+    strict.render("#unknownMacro(1)", ctx),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(strict_macro is Err(@value.EvalError(_)))
+
+  // Strict mode allows explicitly escaped \$undef while rejecting unescaped $undef
+  assert_eq(strict.render("\\$undef", ctx), "$undef")
+  let strict_double : Result[String, @value.VtlError] = Ok(
+    strict.render("\\\\$undef", ctx),
+  ) catch {
+    e => Err(e)
+  }
+  assert_eq(strict_double, Err(@value.StrictReferenceError("$undef")))
 }
