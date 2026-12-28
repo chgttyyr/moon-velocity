@@ -286,7 +286,7 @@ pub fn Value::vtl_cmp(self : Value, other : Value) -> Int32? {
       let bf = b.to_double()
       Some(if a < bf { -1 } else if a > bf { 1 } else { 0 })
     }
-    (Str(a), Str(b)) => Some(a.compare(b))
+    // Per Apache Velocity 2.4.1, relational < / <= / > / >= only compares numbers
     _ => None
   }
 }
@@ -347,11 +347,14 @@ pub fn Value::get_index(self : Value, idx : Value) -> Value? {
       }
     Range(a, b) =>
       match idx.to_int64_opt() {
-        Some(i64) =>
-          match range_get(a, b, i64) {
+        Some(i64) => {
+          let n = range_len(a, b)
+          let resolved = if i64 < 0L { n + i64 } else { i64 }
+          match range_get(a, b, resolved) {
             Some(v) => Some(Int(v))
             None => None
           }
+        }
         None => None
       }
     Map(m) => m.get(idx.to_vtl_string())

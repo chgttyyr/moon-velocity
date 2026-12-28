@@ -2,14 +2,19 @@
 /// Metadata object exposed as `$foreach` inside `#foreach` loops
 /// (supporting `count`, `index`, `first`, `last`, `hasNext`, `parent`, `topmost`).
 pub struct ForeachMeta {
+  priv id : Int32
   priv mut index : Int64
   priv total : Int64
   priv parent : ForeachMeta?
 }
 
 ///|
-fn ForeachMeta::new(total : Int64, parent : ForeachMeta?) -> ForeachMeta {
-  { index: 0L, total, parent, }
+fn ForeachMeta::new(
+  id : Int32,
+  total : Int64,
+  parent : ForeachMeta?,
+) -> ForeachMeta {
+  { id, index: 0L, total, parent, }
 }
 
 ///|
@@ -52,6 +57,7 @@ impl @value.VtlObject for ForeachMeta with fn call_method(self, name, _args) {
         None => Some(@value.Null)
       }
     "getTopmost" => Some(@value.Object(self.topmost()))
+    "__scope_id" => Some(@value.Int(self.id.to_int64()))
     _ => None
   }
 }

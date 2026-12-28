@@ -9,7 +9,7 @@ priv struct MacroDef {
 /// Control-flow signal returned by statement execution.
 priv enum Flow {
   Normal
-  Break
+  Break(Int32?)
   Stop
 }
 
@@ -71,6 +71,38 @@ pub fn Engine::render(
 }
 
 ///|
+/// Recursively hoist `#macro` / `#velocimacro` definitions across the template AST
+/// (including macros nested inside `#if` / `#foreach` blocks, matching Velocity 2.4.1).
+fn hoist_macros(
+  nodes : Array[@ast.Node],
+  macros : Map[String, MacroDef],
+) -> Unit {
+  for node in nodes {
+    match node {
+      @ast.MacroDefDirective(name, params, body) =>
+        macros[name] = { params, body, }
+      @ast.IfDirective(branches, else_body) => {
+        for br in branches {
+          hoist_macros(br.1, macros)
+        }
+        match else_body {
+          Some(eb) => hoist_macros(eb, macros)
+          None => ()
+        }
+      }
+      @ast.ForeachDirective(_, _, body, else_body) => {
+        hoist_macros(body, macros)
+        match else_body {
+          Some(eb) => hoist_macros(eb, macros)
+          None => ()
+        }
+      }
+      _ => ()
+    }
+  }
+}
+
+///|
 /// Render a pre-compiled `@ast.Template` with `ctx` and an optional `loader`.
 pub fn Engine::render_template(
   self : Engine,
@@ -82,21 +114,15 @@ pub fn Engine::render_template(
   for entry in self.global_macros {
     macros[entry.0] = entry.1
   }
-  // Hoist top-level #macro / #velocimacro definitions so macros may be invoked
-  // before their definition appears in the template (matching Velocity semantics).
-  for node in tpl.nodes {
-    match node {
-      @ast.MacroDefDirective(name, params, body) =>
-        macros[name] = { params, body, }
-      _ => ()
-    }
-  }
+  hoist_macros(tpl.nodes, macros)
   let state : EvalState = {
     config: self.config,
     ctx,
     loader,
     macros,
     foreach_stack: [],
+    next_scope_id: 1,
+    stopped: false,
     parse_depth: 0,
     macro_depth: 0,
     eval_depth: 0,
@@ -113,6 +139,8 @@ priv struct EvalState {
   loader : TemplateLoader?
   macros : Map[String, MacroDef]
   foreach_stack : Array[ForeachMeta]
+  mut next_scope_id : Int32
+  mut stopped : Bool
   mut parse_depth : Int32
   mut macro_depth : Int32
   mut eval_depth : Int32
@@ -137,10 +165,16 @@ fn EvalState::eval_nodes(
   out : StringBuilder,
 ) -> Flow raise @value.VtlError {
   for node in nodes {
+    if self.stopped {
+      return Stop
+    }
     let flow = self.eval_node(node, out)
+    if self.stopped {
+      return Stop
+    }
     match flow {
       Normal => ()
-      Break | Stop => return flow
+      Break(_) | Stop => return flow
     }
   }
   Normal
@@ -181,8 +215,22 @@ fn EvalState::eval_node(
     }
     @ast.ForeachDirective(var_name, iter_expr, body, else_body) =>
       self.eval_foreach(var_name, iter_expr, body, else_body, out)
-    @ast.BreakDirective => Break
-    @ast.StopDirective => Stop
+    @ast.BreakDirective(scope_opt) =>
+      match scope_opt {
+        None => Break(None)
+        Some(scope_expr) => {
+          let sv = self.eval_expr(scope_expr)
+          let target_id = match sv.call_method("__scope_id", []) {
+            Some(@value.Int(id)) => Some(id.to_int())
+            _ => None
+          }
+          Break(target_id)
+        }
+      }
+    @ast.StopDirective => {
+      self.stopped = true
+      Stop
+    }
     @ast.IncludeDirective(args) => {
       for arg_expr in args {
         let name = self.eval_expr(arg_expr).to_vtl_string()
@@ -198,14 +246,12 @@ fn EvalState::eval_node(
       }
       let content = self.load_template(name)
       let sub_tpl = @parser.parse(content, gobbling=self.config.space_gobbling)
+      hoist_macros(sub_tpl.nodes, self.macros)
       self.parse_depth = self.parse_depth + 1
       let flow = self.eval_nodes(sub_tpl.nodes, out)
       self.parse_depth = self.parse_depth - 1
-      // `#stop` inside `#parse` stops the parsed template only (Velocity spec)
-      match flow {
-        Stop => Normal
-        other => other
-      }
+      // Per Apache Velocity 2.4.1, `#stop` inside `#parse` stops the entire outer template
+      flow
     }
     @ast.EvaluateDirective(expr) => {
       let code = self.eval_expr(expr).to_vtl_string()
@@ -216,13 +262,12 @@ fn EvalState::eval_node(
         )
       }
       let sub_tpl = @parser.parse(code, gobbling=self.config.space_gobbling)
+      hoist_macros(sub_tpl.nodes, self.macros)
       self.eval_depth = self.eval_depth + 1
       let flow = self.eval_nodes(sub_tpl.nodes, out)
       self.eval_depth = self.eval_depth - 1
-      match flow {
-        Stop => Normal
-        other => other
-      }
+      // Per Apache Velocity 2.4.1, `#stop` inside `#evaluate` stops the entire outer template
+      flow
     }
     @ast.MacroDefDirective(name, params, body) => {
       self.macros[name] = { params, body, }
@@ -232,15 +277,18 @@ fn EvalState::eval_node(
       let blk : LazyBlock = {
         render: fn() {
           let buf = StringBuilder()
-          ignore(self.eval_nodes(body, buf) catch { _ => Normal })
+          let flow = self.eval_nodes(body, buf) catch { _ => Normal }
+          if flow is Stop {
+            self.stopped = true
+          }
           buf.to_string()
         },
       }
       self.ctx.set(name, @value.Object(blk))
       Normal
     }
-    @ast.MacroCallDirective(name, args, block_body, _bs) =>
-      self.eval_macro_call(name, args, block_body, out)
+    @ast.MacroCallDirective(name, args, block_body, bs) =>
+      self.eval_macro_call(name, args, block_body, bs, out)
   }
 }
 
@@ -274,19 +322,30 @@ fn EvalState::render_ref(
   bs : Int32,
   out : StringBuilder,
 ) -> Unit raise @value.VtlError {
-  let resolved = self.resolve_ref_opt(ref_expr)
+  let primary = self.resolve_ref_opt(ref_expr)
+  // Handle Velocity 2.x formal alternate value `${ref|default}`
+  let resolved : @value.Value? = match ref_expr.alternate {
+    Some(alt_expr) =>
+      match primary {
+        Some(v) if v.is_truthy() => Some(v)
+        _ => Some(self.eval_expr(alt_expr))
+      }
+    None => primary
+  }
   match resolved {
     Some(val) =>
       if val is @value.Null {
-        if ref_expr.silent && bs == 0 {
+        if ref_expr.silent {
+          if bs % 2 == 0 {
+            out.write_string(repeat_bs(bs / 2))
+          } else {
+            out.write_string(repeat_bs((bs + 1) / 2))
+            out.write_string(ref_expr.raw)
+          }
           return
         }
         if self.config.strict_mode && bs % 2 == 0 {
-          if !ref_expr.silent {
-            raise @value.StrictReferenceError(ref_expr.raw)
-          }
-          out.write_string(repeat_bs(bs / 2))
-          return
+          raise @value.StrictReferenceError(ref_expr.raw)
         }
         if bs == 0 {
           out.write_string(ref_expr.raw)
@@ -315,10 +374,19 @@ fn EvalState::render_ref(
         }
         raise @value.StrictReferenceError(ref_expr.raw)
       }
-      if ref_expr.silent && bs == 0 {
+      if ref_expr.silent {
+        if bs % 2 == 0 {
+          out.write_string(repeat_bs(bs / 2))
+        } else {
+          out.write_string(repeat_bs((bs + 1) / 2))
+          out.write_string(ref_expr.raw)
+        }
         return
       }
-      out.write_string(repeat_bs(bs))
+      // Velocity 2.4.1 escaping before undefined non-silent reference:
+      // bs=0 -> $u, bs=1 -> \$u, bs=2 -> \\$u, odd bs>=3 -> (bs+1)/2 backslashes + $u
+      let emit_bs = if bs >= 3 && bs % 2 == 1 { (bs + 1) / 2 } else { bs }
+      out.write_string(repeat_bs(emit_bs))
       out.write_string(ref_expr.raw)
     }
   }
@@ -460,12 +528,14 @@ fn EvalState::eval_foreach(
   match target {
     @value.Range(start, end) => {
       let total = @value.range_len(start, end)
-      let meta = ForeachMeta::new(total, parent_meta)
+      let scope_id = self.next_scope_id
+      self.next_scope_id = scope_id + 1
+      let meta = ForeachMeta::new(scope_id, total, parent_meta)
       self.foreach_stack.push(meta)
       self.ctx.push_scope()
       self.ctx.set_local("foreach", @value.Object(meta))
       let mut i = 0L
-      let mut stop_outer = false
+      let mut exit_flow : Flow = Normal
       while i < total {
         meta.index = i
         match @value.range_get(start, end, i) {
@@ -474,9 +544,15 @@ fn EvalState::eval_foreach(
         }
         match self.eval_nodes(body, out) {
           Normal => ()
-          Break => break
+          Break(None) => break
+          Break(Some(tid)) => {
+            if tid != scope_id {
+              exit_flow = Break(Some(tid))
+            }
+            break
+          }
           Stop => {
-            stop_outer = true
+            exit_flow = Stop
             break
           }
         }
@@ -484,7 +560,7 @@ fn EvalState::eval_foreach(
       }
       self.ctx.pop_scope()
       ignore(self.foreach_stack.pop())
-      return if stop_outer { Stop } else { Normal }
+      return exit_flow
     }
     _ => ()
   }
@@ -515,30 +591,34 @@ fn EvalState::eval_foreach(
           None => Normal
         }
       }
-      let meta = ForeachMeta::new(xs.length().to_int64(), parent_meta)
+      let scope_id = self.next_scope_id
+      self.next_scope_id = scope_id + 1
+      let meta = ForeachMeta::new(scope_id, xs.length().to_int64(), parent_meta)
       self.foreach_stack.push(meta)
       self.ctx.push_scope()
       self.ctx.set_local("foreach", @value.Object(meta))
-      let mut stop_outer = false
+      let mut exit_flow : Flow = Normal
       for i = 0; i < xs.length(); i = i + 1 {
         meta.index = i.to_int64()
         self.ctx.set_local(var_name, xs[i])
         match self.eval_nodes(body, out) {
           Normal => ()
-          Break => break
+          Break(None) => break
+          Break(Some(tid)) => {
+            if tid != scope_id {
+              exit_flow = Break(Some(tid))
+            }
+            break
+          }
           Stop => {
-            stop_outer = true
+            exit_flow = Stop
             break
           }
         }
       }
       self.ctx.pop_scope()
       ignore(self.foreach_stack.pop())
-      if stop_outer {
-        Stop
-      } else {
-        Normal
-      }
+      exit_flow
     }
   }
 }
@@ -549,12 +629,19 @@ fn EvalState::eval_macro_call(
   name : String,
   arg_exprs : Array[@ast.Expr],
   block_body : Array[@ast.Node]?,
+  tag : Int32,
   out : StringBuilder,
 ) -> Flow raise @value.VtlError {
   let mdef = match self.macros.get(name) {
     Some(m) => m
     None =>
-      if self.config.strict_mode || block_body is Some(_) {
+      if tag == -1 {
+        out.write_string("#\{name}")
+        return Normal
+      } else if tag == -2 {
+        out.write_string("#{\{name}}")
+        return Normal
+      } else if self.config.strict_mode || block_body is Some(_) {
         raise @value.EvalError("undefined macro '#\{name}'")
       } else {
         out.write_string("#\{name}(")
@@ -575,7 +662,8 @@ fn EvalState::eval_macro_call(
     }
   }
   let given = arg_exprs.length()
-  if given < min_required || given > mdef.params.length() {
+  if self.config.strict_macro_args &&
+    (given < min_required || given > mdef.params.length()) {
     raise @value.MacroArityError(name, mdef.params.length(), given)
   }
   if self.macro_depth >= self.config.max_macro_depth {
@@ -604,7 +692,10 @@ fn EvalState::eval_macro_call(
       let blk : LazyBlock = {
         render: fn() {
           let buf = StringBuilder()
-          ignore(self.eval_nodes(b_nodes, buf) catch { _ => Normal })
+          let flow = self.eval_nodes(b_nodes, buf) catch { _ => Normal }
+          if flow is Stop {
+            self.stopped = true
+          }
           buf.to_string()
         },
       }
@@ -617,7 +708,7 @@ fn EvalState::eval_macro_call(
   self.macro_depth = self.macro_depth - 1
   // `#break` exits the macro cleanly; `#stop` propagates
   match flow {
-    Break => Normal
+    Break(None) => Normal
     other => other
   }
 }
@@ -666,16 +757,26 @@ fn EvalState::eval_expr(
       }
       @value.Map(m)
     }
-    @ast.Ref(ref_expr) =>
-      match self.resolve_ref_opt(ref_expr) {
-        Some(v) => v
+    @ast.Ref(ref_expr) => {
+      let primary = self.resolve_ref_opt(ref_expr)
+      match ref_expr.alternate {
+        Some(alt_expr) =>
+          match primary {
+            Some(v) if v.is_truthy() => v
+            _ => self.eval_expr(alt_expr)
+          }
         None =>
-          if self.config.strict_mode && !ref_expr.silent {
-            raise @value.StrictReferenceError(ref_expr.raw)
-          } else {
-            @value.Null
+          match primary {
+            Some(v) => v
+            None =>
+              if self.config.strict_mode && !ref_expr.silent {
+                raise @value.StrictReferenceError(ref_expr.raw)
+              } else {
+                @value.Null
+              }
           }
       }
+    }
     @ast.Unary(op, inner) => {
       let v = self.eval_expr(inner)
       match op {
@@ -743,7 +844,11 @@ fn EvalState::eval_expr(
           match (lv, rv) {
             (@value.Int(a), @value.Int(b)) =>
               if b == 0L {
-                raise @value.DivisionByZero
+                if self.config.strict_mode {
+                  raise @value.DivisionByZero
+                } else {
+                  @value.Null
+                }
               } else {
                 @value.Int(a / b)
               }
@@ -751,7 +856,11 @@ fn EvalState::eval_expr(
               match (lv.to_double_opt(), rv.to_double_opt()) {
                 (Some(a), Some(b)) =>
                   if b == 0.0 {
-                    raise @value.DivisionByZero
+                    if self.config.strict_mode {
+                      raise @value.DivisionByZero
+                    } else {
+                      @value.Null
+                    }
                   } else {
                     @value.Float(a / b)
                   }
@@ -762,7 +871,11 @@ fn EvalState::eval_expr(
           match (lv, rv) {
             (@value.Int(a), @value.Int(b)) =>
               if b == 0L {
-                raise @value.DivisionByZero
+                if self.config.strict_mode {
+                  raise @value.DivisionByZero
+                } else {
+                  @value.Null
+                }
               } else {
                 @value.Int(a % b)
               }
@@ -770,7 +883,11 @@ fn EvalState::eval_expr(
               match (lv.to_double_opt(), rv.to_double_opt()) {
                 (Some(a), Some(b)) =>
                   if b == 0.0 {
-                    raise @value.DivisionByZero
+                    if self.config.strict_mode {
+                      raise @value.DivisionByZero
+                    } else {
+                      @value.Null
+                    }
                   } else {
                     @value.Float(a % b)
                   }

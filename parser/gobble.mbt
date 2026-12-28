@@ -57,7 +57,7 @@ fn trailing_line_indent(nodes : Array[@ast.Node]) -> Int32? {
           | @ast.ForeachDirective(_, _, _, _)
           | @ast.MacroDefDirective(_, _, _)
           | @ast.DefineDirective(_, _)
-          | @ast.BreakDirective
+          | @ast.BreakDirective(_)
           | @ast.StopDirective => Some(count)
           _ => None
         }
@@ -69,7 +69,7 @@ fn trailing_line_indent(nodes : Array[@ast.Node]) -> Int32? {
     | @ast.ForeachDirective(_, _, _, _)
     | @ast.MacroDefDirective(_, _, _)
     | @ast.DefineDirective(_, _)
-    | @ast.BreakDirective
+    | @ast.BreakDirective(_)
     | @ast.StopDirective => Some(0)
     _ => None
   }

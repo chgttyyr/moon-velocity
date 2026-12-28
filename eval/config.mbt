@@ -8,6 +8,8 @@ pub type TemplateLoader = (String) -> String?
 pub(all) struct EngineConfig {
   /// When `true` (`runtime.strict_mode`), undefined references raise `StrictReferenceError`.
   strict_mode : Bool
+  /// When `true` (`velocimacro.arguments.strict`), macro arity mismatches raise `MacroArityError`.
+  strict_macro_args : Bool
   /// Whitespace gobbling mode (default `Lines`, matching Apache Velocity 2.x).
   space_gobbling : @parser.SpaceGobbling
   /// Maximum nesting depth for `#parse` to prevent infinite recursion.
@@ -23,6 +25,7 @@ pub(all) struct EngineConfig {
 pub fn EngineConfig::default() -> EngineConfig {
   {
     strict_mode: false,
+    strict_macro_args: false,
     space_gobbling: @parser.SpaceGobbling::Lines,
     max_parse_depth: 20,
     max_macro_depth: 50,
@@ -33,5 +36,5 @@ pub fn EngineConfig::default() -> EngineConfig {
 ///|
 /// Strict-mode VTL engine configuration (`runtime.strict_mode = true`).
 pub fn EngineConfig::strict() -> EngineConfig {
-  { ..EngineConfig::default(), strict_mode: true, }
+  { ..EngineConfig::default(), strict_mode: true, strict_macro_args: true, }
 }

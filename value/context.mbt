@@ -67,15 +67,16 @@ pub fn Context::contains(self : Context, name : String) -> Bool {
 /// if explicit or remove via `remove`. Here `set` stores the value directly;
 /// `#set` handles null semantics cleanly.
 pub fn Context::set(self : Context, name : String, value : Value) -> Unit {
+  // Per Apache Velocity 2.4.1 default (velocimacro.context.localscope=false),
+  // `#set` updates the global scope AND any shadowing local binding.
+  self.scopes[0][name] = value
   let mut i = self.scopes.length() - 1
   while i > 0 {
     if self.scopes[i].contains(name) {
       self.scopes[i][name] = value
-      return
     }
     i = i - 1
   }
-  self.scopes[0][name] = value
 }
 
 ///|

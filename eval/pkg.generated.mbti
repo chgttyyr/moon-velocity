@@ -26,6 +26,7 @@ pub fn Engine::render_template(Self, @ast.Template, @value.Context, loader? : (S
 #derive(Eq, @debug.Debug)
 pub(all) struct EngineConfig {
   strict_mode : Bool
+  strict_macro_args : Bool
   space_gobbling : @parser.SpaceGobbling
   max_parse_depth : Int32
   max_macro_depth : Int32

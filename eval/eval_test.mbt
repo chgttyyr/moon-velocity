@@ -38,10 +38,11 @@ impl @value.VtlObject for ProductObj with fn to_vtl_string(self) {
 test "undefined references: verbatim default, silent empty, strict error" {
   let eng = @eval.Engine::new()
   let ctx = @value.Context::new()
-  // Default non-strict mode: undefined renders verbatim; silent renders ""
+  // Default non-strict mode: undefined renders verbatim; silent renders "";
+  // `${!baz}` is literal text in Velocity 2.4.1 (formal quiet is `$!{bar}`)
   assert_eq(
     eng.render("$foo ${bar} $!foo $!{bar} ${!baz}", ctx),
-    "$foo ${bar}   ",
+    "$foo ${bar}   ${!baz}",
   )
 
   // Strict mode: undefined raises StrictReferenceError
@@ -172,11 +173,13 @@ test "#include and #parse via TemplateLoader callback and custom VtlObject" {
 ///|
 test "negative runtime tests: macro arity, missing template, division by zero, recursion limit" {
   let eng = @eval.Engine::new()
+  let strict = @eval.Engine::new(config=@eval.EngineConfig::strict())
   let ctx = @value.Context::new()
 
-  // Macro arity mismatch
+  // Non-strict macro arity is lenient (Velocity 2.4.1 default); strict raises MacroArityError
+  assert_eq(eng.render("#macro(m $a $b)$a$b#end#m(1)", ctx), "1$b")
   let arity : Result[String, @value.VtlError] = Ok(
-    eng.render("#macro(m $a $b)$a$b#end#m(1)", ctx),
+    strict.render("#macro(m $a $b)$a$b#end#m(1)", ctx),
   ) catch {
     e => Err(e)
   }
@@ -190,9 +193,10 @@ test "negative runtime tests: macro arity, missing template, division by zero, r
   }
   assert_eq(missing, Err(@value.TemplateNotFound("nope.vm")))
 
-  // Division by zero
+  // Non-strict division by zero evaluates to null (leaves $x unset); strict raises DivisionByZero
+  assert_eq(eng.render("#set($x = 10 / 0)$!x", ctx), "")
   let div0 : Result[String, @value.VtlError] = Ok(
-    eng.render("#set($x = 10 / 0)", ctx),
+    strict.render("#set($x = 10 / 0)", ctx),
   ) catch {
     e => Err(e)
   }
@@ -208,22 +212,24 @@ test "negative runtime tests: macro arity, missing template, division by zero, r
 }
 
 ///|
-test "macro hoisting, real recursion, and #stop isolation inside #parse" {
+test "macro hoisting, real recursion, and #stop propagating from #parse/#evaluate/#define" {
   let eng = @eval.Engine::new()
   let ctx = @value.Context::new()
 
-  // Forward-referenced macro call (defined below call site)
+  // Forward-referenced macro call (including macro nested inside #if)
   let hoisted =
     #|#banner("Top")
-    #|#macro(banner $t)[$t]#end
-  assert_eq(eng.render(hoisted, ctx), "[Top]")
+    #|#if(true)
+    #|  #macro(banner $t)[$t]#end
+    #|#end
+  assert_eq(eng.render(hoisted, ctx), "[Top]\n")
 
   // Recursive macro with proper lexical parameter scoping
   let countdown =
     #|#macro(cd $n)#if($n > 0)$n,#set($next = $n - 1)#cd($next)#else go!#end#end#cd(3)
   assert_eq(eng.render(countdown, ctx), "3,2,1, go!")
 
-  // #stop inside #parse stops only the sub-template; parent continues
+  // #stop inside #parse / #evaluate / #define stops the entire outer template (Velocity 2.4.1)
   let loader : @eval.TemplateLoader = fn(name) {
     if name == "part.vm" {
       Some("A#stop B")
@@ -231,7 +237,9 @@ test "macro hoisting, real recursion, and #stop isolation inside #parse" {
       None
     }
   }
-  assert_eq(eng.render("[#parse('part.vm')]-C", ctx, loader~), "[A]-C")
+  assert_eq(eng.render("[#parse('part.vm')]-C", ctx, loader~), "[A")
+  assert_eq(eng.render("[#evaluate('X#stop Y')]-Z", ctx), "[X")
+  assert_eq(eng.render("#define($d)P#stop Q#end[$d]-R", ctx), "[P")
 }
 
 ///|
@@ -307,4 +315,66 @@ test "strict mode edge cases and whitespace gobbling modes (Lines vs Bc vs None)
     e => Err(e)
   }
   assert_eq(strict_double, Err(@value.StrictReferenceError("$undef")))
+}
+
+///|
+test "Velocity 2.4.1 conformance: ${ref|default}, #include space args, #break($scope), escaping, and range[-1]" {
+  let eng = @eval.Engine::new()
+  let strict = @eval.Engine::new(config=@eval.EngineConfig::strict())
+  let ctx = @value.Context::new()
+  ctx.set("empty", @value.Str(""))
+  ctx.set("zero", @value.Int(0L))
+  ctx.set("flag", @value.Bool(false))
+  ctx.set("real", @value.Str("ok"))
+
+  // 1. Formal reference alternate/default value `${ref|alternate}`
+  assert_eq(
+    eng.render(
+      "${undef|'fb'}|${empty|'e'}|${zero|42}|${flag|'no'}|${real|'ignored'}", ctx,
+    ),
+    "fb|e|42|no|ok",
+  )
+  assert_eq(strict.render("${undef|'safe'}", ctx), "safe")
+
+  // 2. `#include` with space-separated arguments
+  let loader : @eval.TemplateLoader = fn(name) {
+    match name {
+      "a.txt" => Some("AA")
+      "b.txt" => Some("BB")
+      _ => None
+    }
+  }
+  assert_eq(eng.render("#include('a.txt' 'b.txt')", ctx, loader~), "AABB")
+
+  // 3. `#break($foreach.parent)` breaks outer loop cleanly
+  let break_outer =
+    #|#foreach($i in [1..3])#foreach($j in [1..3])$i-$j;#if($i == 2 && $j == 1)#break($foreach.parent)#end#end#end
+  assert_eq(eng.render(break_outer, ctx), "1-1;1-2;1-3;2-1;")
+
+  // 4. Velocity 2.4.1 backslash escaping for undefined & silent undefined refs
+  assert_eq(
+    eng.render("\\\\\\$undef|\\\\$!undef|\\$!undef", ctx),
+    "\\\\$undef|\\|\\$!undef",
+  )
+
+  // 5. Negative index on Range + string relational comparison returns false
+  assert_eq(eng.render("#set($r = [10..15])$r[-1]", ctx), "15")
+  assert_eq(eng.render("#if('a' < 'b')yes#else no#end", ctx), " no")
+
+  // 6. Unclosed `#*` block comment consumes to EOF cleanly
+  assert_eq(eng.render("hello#* unclosed comment to eof", ctx), "hello")
+
+  // 7. `#set` inside macro updates outer shadowed variable (Velocity 2.4.1 default)
+  assert_eq(
+    eng.render("#set($v = 1)#macro(m $v)#set($v = 9)#end#m(2)$v", ctx),
+    "9",
+  )
+
+  // 8. Zero-arg macro without parens, hoisted macro inside `#if`, and literal undefined `#nosuch()` / `#IF(true)`
+  assert_eq(
+    eng.render(
+      "#hello|#if(false)#macro(hello)HI#end#end|#nosuch()|#IF(true)", ctx,
+    ),
+    "HI||#nosuch()|#IF(true)",
+  )
 }

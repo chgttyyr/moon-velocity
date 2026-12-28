@@ -45,6 +45,7 @@ pub(all) struct RefExpr {
   raw : String
   root : String
   segments : Array[RefSegment]
+  alternate : Expr?
   pos : @value.Pos
 }
 
@@ -93,7 +94,7 @@ pub(all) enum Node {
   SetDirective(LValue, Expr)
   IfDirective(Array[(Expr, Array[Node])], Array[Node]?)
   ForeachDirective(String, Expr, Array[Node], Array[Node]?)
-  BreakDirective
+  BreakDirective(Expr?)
   StopDirective
   IncludeDirective(Array[Expr])
   ParseDirective(Expr)

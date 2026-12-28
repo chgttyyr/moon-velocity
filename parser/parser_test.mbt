@@ -1,7 +1,7 @@
 ///|
 test "parse all reference forms: shorthand, formal, silent, property, method, index" {
   let tpl = @parser.parse(
-    "$a ${b} $!c $!{d} ${!e} $user.name $list[0] $s.substring(1, 3)",
+    "$a ${b} $!c $!{d} $user.name $list[0] $s.substring(1, 3)",
   )
   let refs : Array[@ast.RefExpr] = []
   for node in tpl.nodes {
@@ -10,7 +10,7 @@ test "parse all reference forms: shorthand, formal, silent, property, method, in
       _ => ()
     }
   }
-  assert_eq(refs.length(), 8)
+  assert_eq(refs.length(), 7)
   assert_eq(refs[0].raw, "$a")
   assert_false(refs[0].silent)
   assert_eq(refs[1].raw, "${b}")
@@ -19,11 +19,9 @@ test "parse all reference forms: shorthand, formal, silent, property, method, in
   assert_true(refs[2].silent)
   assert_eq(refs[3].raw, "$!{d}")
   assert_true(refs[3].silent && refs[3].formal)
-  assert_eq(refs[4].raw, "${!e}")
-  assert_true(refs[4].silent && refs[4].formal)
-  assert_eq(refs[5].segments, [@ast.Prop("name")])
-  assert_eq(refs[6].segments, [@ast.Index(@ast.IntLit(0L))])
-  assert_eq(refs[7].segments, [
+  assert_eq(refs[4].segments, [@ast.Prop("name")])
+  assert_eq(refs[5].segments, [@ast.Index(@ast.IntLit(0L))])
+  assert_eq(refs[6].segments, [
     @ast.Method("substring", [@ast.IntLit(1L), @ast.IntLit(3L)]),
   ])
 }
@@ -67,9 +65,9 @@ test "parse expressions: precedence, ranges, lists, maps, word operators" {
 test "parse negative tests: unclosed directives, comments, refs, and invalid expressions" {
   let bad_templates : Array[String] = [
     "#if($x) missing end", "#foreach($i in [1..3]) missing end", "#macro(foo $a) missing end",
-    "#define($blk) missing end", "#@box() missing end", "#* unclosed block comment",
-    "#[[ unclosed literal block", "${unclosed_ref", "#set($x = \"unclosed string)",
-    "#set($x = 1 + )", "#end", "#else", "#foreach(bad in [1..2])#end",
+    "#define($blk) missing end", "#@box() missing end", "#[[ unclosed literal block",
+    "${unclosed_ref", "#set($x = \"unclosed string)", "#set($x = 1 + )", "#end",
+    "#else", "#foreach(bad in [1..2])#end",
   ]
   for src in bad_templates {
     let res : Result[@ast.Template, @value.VtlError] = Ok(@parser.parse(src)) catch {

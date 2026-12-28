@@ -10,16 +10,16 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 - **Comments & Literals**:
   - Single-line comments (`## ...`), multi-line block comments (`#* ... *#` / `#** ... *#`), and unparsed literal blocks (`#[[ ... ]]#`).
 - **References**:
-  - Shorthand `$foo`, formal `${foo}`, silent `$!foo`, formal silent `$!{foo}` and `${!foo}`.
-  - Chained property lookup (`$foo.bar`), method calls (`$foo.bar(a, b)`), and index access (`$foo[0]`, `$map["k"]`).
+  - Shorthand `$foo`, formal `${foo}`, formal alternate/default `${foo|'default'}`, silent `$!foo`, formal silent `$!{foo}`.
+  - Chained property lookup (`$foo.bar`), method calls (`$foo.bar(a, b)`), and index access (`$foo[0]`, `$r[-1]`, `$map["k"]`).
   - Default (non-strict) mode renders undefined references **verbatim** (`$foo`) and silent undefined references as `""`; `runtime.strict_mode` (`EngineConfig::strict()`) raises `StrictReferenceError`.
 - **Core Directives** (supporting both `#if ($x)` / `#if($x)` and formal `#{if}` syntax):
-  - `#set`, `#if / #elseif / #else / #end`, `#foreach` (with `$foreach.count`, `index`, `first`, `last`, `hasNext`, `parent`, `topmost`, plus `#else`), `#break`, `#stop`, `#include`, `#parse`, `#macro` / `#velocimacro` (including default parameter values), block macros (`#@name(...) ... #end` with `$!bodyContent`), `#define`, and `#evaluate`.
+  - `#set`, `#if / #elseif / #else / #end`, `#foreach` (with `$foreach.count`, `index`, `first`, `last`, `hasNext`, `parent`, `topmost`, plus `#else`), `#break` (including `#break($foreach.parent)` outer-loop break), `#stop` (propagating out of `#parse`/`#evaluate`/`#define`), `#include` (both comma- and space-separated args), `#parse`, `#macro` / `#velocimacro` (including default parameter values, recursive hoisting, and `velocimacro.arguments.strict` toggle), block macros (`#@name(...) ... #end` with `$!bodyContent`), `#define`, and `#evaluate`.
 - **Expressions & Data Model**:
   - Arithmetic (`+`, `-`, `*`, `/`, `%`, unary `-`, string concatenation), comparison (`==`, `!=`, `<`, `<=`, `>`, `>=` + `eq`/`ne`/`lt`/`le`/`gt`/`ge`), short-circuit logical (`&&`, `||`, `!` + `and`/`or`/`not`), double-quoted string interpolation vs single-quoted literal strings, lazy O(1) ranges `[a..b]` (ascending & descending, e.g. `[0..67000000]` without OOM), list `[...]` and map `{...}` literals.
   - Explicit MoonBit object interface (`VtlObject` trait exposing `get_property`, `call_method`, `to_vtl_string`, `as_iterable`, `as_number`) plus built-in methods on `Str`, `List`, `Range`, and `Map`.
 - **Velocity Backslash Escaping & Whitespace Gobbling**:
-  - Context-sensitive backslash escaping matching `escape2.vm` (undefined references keep all backslashes verbatim; defined references alternate escaping/rendering; directives escape on odd backslash counts; non-directives remain verbatim).
+  - Context-sensitive backslash escaping aligned with Apache Velocity 2.4.1 & `escape2.vm` (defined references alternate escaping/rendering; silent undefined references pair even backslashes; undefined non-silent references preserve `\$u`/`\\$u` and fold `\\` pairs before odd `>= 3` backslashes; directives escape on odd backslash counts; non-directives remain verbatim).
   - Default `SpaceGobbling::Lines` (Velocity 2.x default), plus `SpaceGobbling::Bc` (Velocity 1.x compatibility), `SpaceGobbling::Structured`, and `SpaceGobbling::None`.
 - **Template Loading**:
   - `#include` and `#parse` load external templates through a caller-supplied `TemplateLoader = (String) -> String?` callback, with recursion depth protection.
@@ -51,7 +51,7 @@ Pure, zero-dependency MoonBit implementation of the **Apache Velocity Template L
 Published on [mooncakes.io](https://mooncakes.io/docs/chgttyyr/velocity):
 
 ```bash
-moon add chgttyyr/velocity@0.1.0
+moon add chgttyyr/velocity@0.1.1
 ```
 
 ## Quick Start & Reproducible Verification
@@ -59,13 +59,15 @@ moon add chgttyyr/velocity@0.1.0
 Requires MoonBit toolchain `>= 1.0.0-rc1` (developed and verified on `moonc v1.0.0-rc2`, zero external dependencies).
 
 ```bash
-# 1. Format & static check
+# 1. Format & strict static check
 moon fmt --check
-moon check
+moon check --deny-warn
 
-# 2. Run all unit, negative, and upstream byte-for-byte conformance tests (native & wasm-gc)
+# 2. Run all unit, negative, and upstream byte-for-byte conformance tests (all 4 targets)
 moon test --target native
 moon test --target wasm-gc
+moon test --target wasm
+moon test --target js
 
 # 3. Run the VTL examples, CLI, and benchmarks
 moon run --target native examples/basic

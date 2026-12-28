@@ -26,13 +26,15 @@ jobs:
       - name: Format check
         run: moon fmt --check
 
-      - name: Check project
-        run: moon check
+      - name: Check project (deny warnings)
+        run: moon check --deny-warn
 
-      - name: Run unit, negative, and upstream conformance tests (native & wasm-gc)
+      - name: Run unit, negative, and upstream conformance tests (native, wasm-gc, wasm, js)
         run: |
           moon test --target native
           moon test --target wasm-gc
+          moon test --target wasm
+          moon test --target js
 
       - name: Build and run VTL examples, CLI, and benchmarks
         run: |

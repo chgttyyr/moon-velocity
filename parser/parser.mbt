@@ -261,9 +261,6 @@ fn Parser::starts_valid_ref_at(self : Parser, offset : Int32) -> Bool {
   }
   if self.chars[j] == '{' {
     j = j + 1
-    if j < self.len && self.chars[j] == '!' {
-      j = j + 1
-    }
     return j < self.len && is_ident_start(self.chars[j])
   }
   is_ident_start(self.chars[j])
@@ -327,6 +324,44 @@ fn Parser::peek_directive_at(
     return Some((name, j, false, is_formal))
   }
   None
+}
+
+///|
+/// Peek a bare zero-arg macro candidate `#name` or `#{name}` (not followed by `(`).
+fn Parser::peek_bare_macro_at(
+  self : Parser,
+  offset : Int32,
+) -> (String, Int32, Bool)? {
+  if offset >= self.len || self.chars[offset] != '#' {
+    return None
+  }
+  let mut j = offset + 1
+  if j >= self.len {
+    return None
+  }
+  let mut is_formal = false
+  if self.chars[j] == '{' {
+    is_formal = true
+    j = j + 1
+  }
+  if j >= self.len || !is_ident_start(self.chars[j]) {
+    return None
+  }
+  let name_start = j
+  while j < self.len && is_ident_cont(self.chars[j]) {
+    j = j + 1
+  }
+  let name = self.slice_str(name_start, j)
+  if is_formal {
+    if j >= self.len || self.chars[j] != '}' {
+      return None
+    }
+    j = j + 1
+  }
+  if is_known_directive(name) {
+    return None
+  }
+  Some((name, j, is_formal))
 }
 
 ///|
@@ -420,23 +455,17 @@ fn Parser::parse_block(
           }
           nodes.push(@ast.Comment)
         } else if self.peek_at(1) == Some('*') {
-          // Multi-line block comment #* ... *#
+          // Multi-line block comment #* ... *# (per Velocity 2.4.1, unclosed #* consumes to EOF)
           flush_text()
-          let start_pos = self.pos()
           ignore(self.advance())
           ignore(self.advance())
-          let mut closed = false
           while !self.eof() {
             if self.peek() == Some('*') && self.peek_at(1) == Some('#') {
               ignore(self.advance())
               ignore(self.advance())
-              closed = true
               break
             }
             ignore(self.advance())
-          }
-          if !closed {
-            raise @value.LexError(start_pos, "unclosed block comment #* ... *#")
           }
           nodes.push(@ast.Comment)
         } else if self.peek_at(1) == Some('[') && self.peek_at(2) == Some('[') {
@@ -476,7 +505,18 @@ fn Parser::parse_block(
               flush_text()
               self.parse_directive_into(nodes)
             }
-            None => text_buf.write_char(self.advance())
+            None =>
+              match self.peek_bare_macro_at(self.idx) {
+                Some((mname, end_idx, is_formal)) => {
+                  flush_text()
+                  while self.idx < end_idx {
+                    ignore(self.advance())
+                  }
+                  let tag = if is_formal { -2 } else { -1 }
+                  nodes.push(@ast.MacroCallDirective(mname, [], None, tag))
+                }
+                None => text_buf.write_char(self.advance())
+              }
           }
         }
       Some(_) => text_buf.write_char(self.advance())
@@ -716,15 +756,39 @@ fn Parser::parse_directive_into(
       nodes.push(@ast.ForeachDirective(var_name, iter_expr, body, else_body))
     }
     "break" => {
+      let mut scope_expr : @ast.Expr? = None
+      let saved_idx = self.idx
+      let saved_line = self.line
+      let saved_col = self.col
+      self.skip_hspace()
+      if self.peek() == Some('(') {
+        ignore(self.advance())
+        self.skip_expr_ws()
+        if self.peek() == Some(')') {
+          ignore(self.advance())
+        } else {
+          scope_expr = Some(self.parse_expr())
+          self.skip_expr_ws()
+          self.expect_char(')', "unclosed #break(...)")
+        }
+      } else {
+        self.idx = saved_idx
+        self.line = saved_line
+        self.col = saved_col
+      }
       self.maybe_gobble_line(nodes, leading)
-      nodes.push(@ast.BreakDirective)
+      nodes.push(@ast.BreakDirective(scope_expr))
     }
     "stop" => {
       self.maybe_gobble_line(nodes, leading)
       nodes.push(@ast.StopDirective)
     }
     "include" => {
-      let args = self.parse_paren_expr_list("#include")
+      let args = self.parse_macro_call_args()
+      if self.gobbling == SpaceGobbling::Lines ||
+        self.gobbling == SpaceGobbling::Structured {
+        self.maybe_gobble_line(nodes, leading)
+      }
       nodes.push(@ast.IncludeDirective(args))
     }
     "parse" => {
@@ -734,6 +798,10 @@ fn Parser::parse_directive_into(
       let target = self.parse_expr()
       self.skip_expr_ws()
       self.expect_char(')', "unclosed #parse(...)")
+      if self.gobbling == SpaceGobbling::Lines ||
+        self.gobbling == SpaceGobbling::Structured {
+        self.maybe_gobble_line(nodes, leading)
+      }
       nodes.push(@ast.ParseDirective(target))
     }
     "evaluate" => {
@@ -952,7 +1020,7 @@ fn Parser::parse_paren_expr_list(
 
 ///|
 /// Parse a VTL reference starting at `$`:
-/// `$foo`, `${foo}`, `$!foo`, `$!{foo}`, `${!foo}`, `$foo.bar(1)[0]`.
+/// `$foo`, `${foo}`, `$!foo`, `$!{foo}`, `$foo.bar(1)[0]`.
 fn Parser::parse_ref(self : Parser) -> @ast.RefExpr raise @value.VtlError {
   let start_idx = self.idx
   let start_pos = self.pos()
@@ -966,10 +1034,6 @@ fn Parser::parse_ref(self : Parser) -> @ast.RefExpr raise @value.VtlError {
   if self.peek() == Some('{') {
     formal = true
     ignore(self.advance())
-    if !silent && self.peek() == Some('!') {
-      silent = true
-      ignore(self.advance())
-    }
   }
   let root = self.parse_ident()
   let segments : Array[@ast.RefSegment] = []
@@ -1000,11 +1064,18 @@ fn Parser::parse_ref(self : Parser) -> @ast.RefExpr raise @value.VtlError {
       break
     }
   }
+  let mut alternate : @ast.Expr? = None
   if formal {
+    if self.peek() == Some('|') {
+      ignore(self.advance())
+      self.skip_expr_ws()
+      alternate = Some(self.parse_expr())
+      self.skip_expr_ws()
+    }
     self.expect_char('}', "unclosed formal reference '${...}'")
   }
   let raw = self.slice_str(start_idx, self.idx)
-  { silent, formal, raw, root, segments, pos: start_pos, }
+  { silent, formal, raw, root, segments, alternate, pos: start_pos, }
 }
 
 ///|
