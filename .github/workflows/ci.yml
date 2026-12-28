@@ -29,12 +29,13 @@ jobs:
       - name: Check project (deny warnings)
         run: moon check --deny-warn
 
-      - name: Run unit, negative, and upstream conformance tests (native, wasm-gc, wasm, js)
+      - name: Run unit, negative, and upstream conformance tests (debug & release, all 4 targets)
         run: |
           moon test --target native
           moon test --target wasm-gc
           moon test --target wasm
           moon test --target js
+          moon test --target all --release
 
       - name: Build and run VTL examples, CLI, and benchmarks
         run: |

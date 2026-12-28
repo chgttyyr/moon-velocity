@@ -56,7 +56,23 @@ moon add chgttyyr/velocity@0.1.1
 
 ## Quick Start & Reproducible Verification
 
-Requires MoonBit toolchain `>= 1.0.0-rc1` (developed and verified on `moonc v1.0.0-rc2`, zero external dependencies).
+Requires MoonBit toolchain `>= 1.0.0-rc3` (verified on `moonc v1.0.0-rc3` in CI, zero external dependencies).
+
+### Library Usage
+
+```moonbit
+let ctx = @velocity.Context::new()
+ctx.set("name", @velocity.Str("MoonBit"))
+ctx.set("items", @velocity.List([@velocity.Str("VTL"), @velocity.Str("Macros"), @velocity.Str("Strict")]))
+
+let tpl =
+  #|Hello ${name|'Guest'}!
+  #|#foreach($item in $items)$foreach.count. $item
+  #|#end
+let output = @velocity.render(tpl, ctx)
+```
+
+### Verification Commands
 
 ```bash
 # 1. Format & strict static check
