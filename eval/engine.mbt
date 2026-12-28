@@ -15,9 +15,9 @@ priv enum Flow {
 
 ///|
 /// Apache Velocity Template Language (VTL) Engine.
-pub struct Engine {
-  priv config : EngineConfig
-  priv global_macros : Map[String, MacroDef]
+struct Engine {
+  config : EngineConfig
+  global_macros : Map[String, MacroDef]
 }
 
 ///|

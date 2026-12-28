@@ -26,9 +26,7 @@ pub(all) suberror VtlError {
 pub impl Show for VtlError
 
 // Types and methods
-pub struct Context {
-  // private fields
-}
+type Context
 pub fn Context::contains(Self, String) -> Bool
 pub fn Context::from_map(Map[String, Value]) -> Self
 pub fn Context::get(Self, String) -> Value?

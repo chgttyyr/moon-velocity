@@ -1,11 +1,11 @@
 ///|
 /// Metadata object exposed as `$foreach` inside `#foreach` loops
 /// (supporting `count`, `index`, `first`, `last`, `hasNext`, `parent`, `topmost`).
-pub struct ForeachMeta {
-  priv id : Int32
-  priv mut index : Int64
-  priv total : Int64
-  priv parent : ForeachMeta?
+priv struct ForeachMeta {
+  id : Int32
+  mut index : Int64
+  total : Int64
+  parent : ForeachMeta?
 }
 
 ///|

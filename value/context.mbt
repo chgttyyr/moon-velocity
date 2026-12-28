@@ -6,8 +6,8 @@
 ///   sets in the root global scope (matching standard Velocity `#set` visibility).
 /// - `set_local(name, val)` binds strictly in the top local scope (used for
 ///   `#foreach` loop variables, `$foreach`, and `#macro` parameters).
-pub struct Context {
-  priv scopes : Array[Map[String, Value]]
+struct Context {
+  scopes : Array[Map[String, Value]]
 }
 
 ///|

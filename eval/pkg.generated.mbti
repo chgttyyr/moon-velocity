@@ -13,9 +13,7 @@ import {
 // Errors
 
 // Types and methods
-pub struct Engine {
-  // private fields
-}
+type Engine
 pub fn Engine::compile(Self, String) -> @ast.Template raise @value.VtlError
 pub fn Engine::config(Self) -> EngineConfig
 pub fn Engine::new(config? : EngineConfig) -> Self
@@ -34,10 +32,6 @@ pub(all) struct EngineConfig {
 }
 pub fn EngineConfig::default() -> Self
 pub fn EngineConfig::strict() -> Self
-
-pub struct ForeachMeta {
-  // private fields
-}
 
 // Type aliases
 pub type TemplateLoader = (String) -> String?
