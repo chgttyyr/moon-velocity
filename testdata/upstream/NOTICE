@@ -17,12 +17,15 @@ under the Apache License, Version 2.0:
 
 Included fixtures:
   - arithmetic.vm / compare/arithmetic.cmp
+  - array.vm / compare/array.cmp
   - block.vm / compare/block.cmp
   - comment.vm / compare/comment.cmp
   - escape2.vm / compare/escape2.cmp
   - foreach-array.vm / compare/foreach-array.cmp
   - foreach-variable.vm / compare/foreach-variable.cmp
+  - ifstatement.vm / compare/ifstatement.cmp
   - interpolation.vm / compare/interpolation.cmp
   - logical.vm / compare/logical.cmp
   - map.vm / compare/map.cmp
+  - quotes.vm / compare/quotes.cmp
   - range.vm / compare/range.cmp

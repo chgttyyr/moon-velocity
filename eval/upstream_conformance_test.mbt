@@ -26,7 +26,7 @@
 // `testdata/upstream/NOTICE` for full attribution details.
 
 ///|
-/// Byte-for-byte conformance tests against 10 unmodified upstream Apache
+/// Byte-for-byte conformance tests against 13 unmodified upstream Apache
 /// Velocity Engine `.vm` / `.cmp` regression fixtures (`testdata/upstream/`).
 struct TestProvider {}
 
@@ -40,8 +40,47 @@ impl @value.VtlObject for TestProvider with fn call_method(_self, name, args) {
   match name {
     "concat" => {
       let buf = StringBuilder()
-      for a in args {
-        buf.write_string(a.to_vtl_string())
+      if args.length() == 1 {
+        match args[0] {
+          @value.List(xs) =>
+            for item in xs {
+              buf.write_string(item.to_vtl_string())
+              buf.write_char(' ')
+            }
+          other => buf.write_string(other.to_vtl_string())
+        }
+      } else {
+        for a in args {
+          buf.write_string(a.to_vtl_string())
+        }
+      }
+      Some(@value.Str(buf.to_string()))
+    }
+    "objConcat" => {
+      let buf = StringBuilder()
+      if args.length() >= 1 {
+        match args[0] {
+          @value.List(xs) =>
+            for item in xs {
+              buf.write_string(item.to_vtl_string())
+              buf.write_char(' ')
+            }
+          @value.Range(a, b) => {
+            let n = @value.range_len(a, b)
+            let mut i = 0L
+            while i < n {
+              match @value.range_get(a, b, i) {
+                Some(v) => {
+                  buf.write_string(v.to_string())
+                  buf.write_char(' ')
+                }
+                None => ()
+              }
+              i = i + 1L
+            }
+          }
+          other => buf.write_string(other.to_vtl_string())
+        }
       }
       Some(@value.Str(buf.to_string()))
     }
@@ -256,5 +295,53 @@ test "upstream conformance: foreach-array.vm == foreach-array.cmp" {
   )
   assert_eq(
     actual, "\n\n--Foreach with an array. 2 blank lines follow\n\n\n<table>\n    <tr>\n        <td>This is first element and it is the 1 item</td>\n    </tr>        \n    <tr>\n        <td>This is second element and it is the 2 item</td>\n    </tr>        \n</table>\n\n--Foreach with a null array.  1 blank line follows\n\n<table>\n</table>\n\n-- And when we declare the array in-template :\n\nChoose among :\n\tred\n\tblue\n\tgreen\n\n $foo : a\n\n $foo2 : bar\n\n-- Empty array\n  empty\n\n",
+  )
+}
+
+///|
+test "upstream conformance: ifstatement.vm == ifstatement.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  let actual = eng.render(
+    "#*\n\n@test ifstatement.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#set($foo = \"woogie\" )\n\nstart :\n\n#if($foo)\n right\n#end\n\n#if(!$foo)\n  wrong\n#else\n  right\n#end\n\n#if( !$foo )\n  wrong\n#else\n  right\n#end\n\n#if( ! $foo )\n  wrong\n#else\n  right\n#end\n\n#if( ! ! $foo )\n  right\n#end\n\n\n#if($bar)\n wrong\n#else\n right\n#end\n\n#if($bar)\n wrong\n#elseif( $foo )\n right\n#end\n\n#if( $bar )\n wrong\n#elseif( $floogie )\n wrong\n#elseif( $woppie )\n wrong\n#else\n right\n#end\n\n#if(!$bar)\n  right\n#end\n\n#if( !$bar)\n  right\n#end\n\n#if( !!$bar)\n wrong\n#else\n right\n#end\n\ndone\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\nstart :\n\n right\n\n  right\n\n  right\n\n  right\n\n  right\n\n\n right\n\n right\n\n right\n\n  right\n\n  right\n\n right\n\ndone\n",
+  )
+}
+
+///|
+test "upstream conformance: quotes.vm == quotes.cmp" {
+  let eng = @eval.Engine::new()
+  let ctx = @value.Context::new()
+  ctx.set("name", @value.Str("jason"))
+  ctx.set(
+    "hashtable",
+    @value.Map(Map([("Bar", @value.Str("this is from a hashtable!"))])),
+  )
+  let actual = eng.render(
+    "#*\n\n@test quotes.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#set($this = \"that\")\n\n#if (true)\n    \"what is $this\"\n#end\n\n<input type=\"checkbox\" name=\"$name\" #if($checked)checked=\"1\"#end/>\n \n<input type=\"checkbox\" name=\"$hashtable.Bar\" #if($checked)checked=\"1\"#end/>\n\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\n    \"what is that\"\n\n<input type=\"checkbox\" name=\"jason\" />\n \n<input type=\"checkbox\" name=\"this is from a hashtable!\" />\n\n",
+  )
+}
+
+///|
+test "upstream conformance: array.vm == array.cmp" {
+  let eng = @eval.Engine::new(config={
+    ..@eval.EngineConfig::default(),
+    space_gobbling: @parser.SpaceGobbling::Bc,
+  })
+  let ctx = @value.Context::new()
+  ctx.set("provider", @value.Object(TestProvider::{ }))
+  let actual = eng.render(
+    "#*\n\n@test array.vm\n\nThis template is used for Velocity regression testing.\nIf you alter this template make sure you change the\ncorresponding comparison file so that the regression \ntest doesn't fail incorrectly.\n\n*#\n\n#set( $foo = [$this, $that, $woog.Bar, [$this, \"this\"] ])\n\n$provider.concat([\"a\", \"b\", \"c\"])\n\n#set($foo = \"a\")\n$provider.objConcat( [1..2] )\n$provider.objConcat( [\"a\",\"b\"] )\n$provider.objConcat( [1..2 ] )\n$provider.objConcat( [$foo] )\n$provider.objConcat( [ $foo] )\n$provider.objConcat( [$foo ] )\n\n#macro( showme $array )\n #foreach( $i in $array )\n   > $i <#end\n\n#end\n\n#set($woog = \"a\")\n#set($floog = \"b\")\n#showme( [ $woog] )\n#showme( [ $woog,$floog] )\n#showme( [1..2])\n#showme( [1 ..2 ])\n\n##  and more....\n\n$p.m( [ $A.g(1), $title ])\n$pp.messageFormat( [ $Abc.get($sti), $title, $ti, $sti, 'bodytext' ], $subtopicTemplate)\n#set ($args = [ $pp.nQuestions, $pass, $units ] )\n\n## expression in index\n\n#set($arr = [ 0, 1, 2, 3 ])\n#set($index = 1)\n\n$arr[$index + $index * 2]\n",
+    ctx,
+  )
+  assert_eq(
+    actual, "\n\n\na b c \n\n1 2 \na b \n1 2 \na \na \na \n\n\n    > a <\n    > a <   > b <\n    > 1 <   > 2 <\n    > 1 <   > 2 <\n\n\n$p.m( [ $A.g(1), $title ])\n$pp.messageFormat( [ $Abc.get($sti), $title, $ti, $sti, 'bodytext' ], $subtopicTemplate)\n\n\n\n3\n",
   )
 }
