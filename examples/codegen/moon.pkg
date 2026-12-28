@@ -1,0 +1,5 @@
+import {
+  "chgttyyr/velocity",
+}
+
+pkgtype(kind: "executable")

@@ -3,3 +3,7 @@ import {
   "chgttyyr/velocity/ast",
   "chgttyyr/velocity/parser",
 }
+
+import {
+  "moonbitlang/core/bench",
+} for "test"
